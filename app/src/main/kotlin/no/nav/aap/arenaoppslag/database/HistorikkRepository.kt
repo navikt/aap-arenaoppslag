@@ -22,7 +22,7 @@ class HistorikkRepository(private val dataSource: DataSource) {
 
     companion object {
 
-        // S1a: Hent alle AAP-vedtak med relevant historikk for personen, utenom stanser
+        // S1a: Hent alle AAP-vedtak med relevant historikk for personen, utenom stanser og vedtak som er under behandling
         // OBS 1: tabellen i Prod har forekomster av at til_dato er før fra_dato.
         // De kalles for "ugyldiggjorte vedtak", og for "deaktiverte saker". Vi ekskluderer disse vedtakene her.
         // OBS 2: De samme feltene kan være (null, null). Dette er "etterregistrerte vedtak" som er opprettet i
@@ -36,7 +36,7 @@ class HistorikkRepository(private val dataSource: DataSource) {
         FROM 
               vedtak v 
         WHERE v.person_id = ?
-          AND v.utfallkode = 'JA'
+          AND v.utfallkode = 'JA' -- NEI og AVBRUTT er ikke relevante
           AND v.vedtakstatuskode IN ('IVERK', 'AVSLU')
           AND v.rettighetkode = 'AAP'
           AND fra_dato IS NOT NULL
@@ -58,12 +58,18 @@ class HistorikkRepository(private val dataSource: DataSource) {
         WHERE v.person_id = ?
           AND v.rettighetkode = 'AAP'
           AND v.vedtaktypekode IN ('O', 'E', 'G')
-          AND NOT ((til_dato IS NOT NULL AND fra_dato IS NOT NULL) AND fra_dato > til_dato) -- filtrer ut ugyldiggjorte vedtak
           AND v.vedtakstatuskode IN ('OPPRE', 'MOTAT', 'REGIS', 'INNST')
+          AND NOT ((til_dato IS NOT NULL AND fra_dato IS NOT NULL) AND fra_dato > til_dato) -- filtrer ut ugyldiggjorte vedtak          
           AND (v.til_dato IS NULL OR v.til_dato >= ?)
+          -- Utfall AVBRUTT ses helt bort i fra her
+          AND (v.utfallkode IS NULL OR v.utfallkode != 'AVBRUTT')
           AND (
               (v.utfallkode IS NULL AND v.mod_dato > ?) -- er ubehandlet, men rimelig nye
-              OR
+            OR
+              -- De som er under behandling kan midlertidig ha utfallkode = 'NEI', som senere blir endre til 'JA'
+              -- Behold disse en en stund, men ekskluder de som har vært ubehandlet lenge
+              (v.utfallkode = 'NEI' AND vedtakstatuskode IN ('OPPRE', 'MOTAT', 'REGIS', 'INNST') AND v.mod_dato > ?)
+            OR
               (v.utfallkode = 'JA' AND v.mod_dato >= ?) -- er ikke for gamle til å være relevante
           )
         """.trimIndent()
@@ -76,10 +82,13 @@ class HistorikkRepository(private val dataSource: DataSource) {
         FROM 
               vedtak v 
         WHERE v.person_id = ?
-          AND (v.utfallkode IS NULL OR v.utfallkode = 'JA') -- kun vedtak som er innvilget eller under behandling
+          -- Kun vedtak som er innvilget eller under behandling. 
+          -- De som er under behandling kan midlertidig ha utfallkode = 'NEI', som senere blir endre til 'JA'.
+          -- Utfall AVBRUTT ses helt bort i fra her
+          AND (v.utfallkode IS NULL OR v.utfallkode = 'JA' OR (v.utfallkode = 'NEI' AND vedtakstatuskode IN ('OPPRE', 'MOTAT', 'REGIS', 'INNST') ) ) 
           AND v.rettighetkode = 'AAP'
           AND NOT ((til_dato IS NOT NULL AND fra_dato IS NOT NULL) AND fra_dato > til_dato) -- filtrer ut ugyldiggjorte vedtak
-          AND ((fra_dato IS NOT NULL OR til_dato IS NOT NULL) OR vedtakstatuskode IN ('OPPRE', 'REGIS', 'INNST')) -- filtrer ut etterregistrerte vedtak, men behold vedtak som er under behandling
+          AND ((fra_dato IS NOT NULL OR til_dato IS NOT NULL) OR vedtakstatuskode IN ('OPPRE', 'MOTAT', 'REGIS', 'INNST')) -- filtrer ut etterregistrerte vedtak, men behold vedtak som er under behandling
           AND vedtaktypekode = 'S' -- kun stanser
           AND (
                 (v.til_dato IS NOT NULL AND til_dato >= ?) -- vanlig tidsbuffer, stansen har til_dato
@@ -93,7 +102,7 @@ class HistorikkRepository(private val dataSource: DataSource) {
                   )
                 )
           )
-          AND NOT (v.utfallkode IS NULL AND v.mod_dato <= ?) -- opprettet men ikke behandlet på lang tid, ekskluder disse
+          AND NOT ((v.utfallkode IS NULL OR v.utfallkode = 'NEI') AND v.mod_dato <= ?) -- opprettet men ikke behandlet på lang tid, ekskluder disse
           AND v.MOD_DATO >= ? -- ytelse: unngå å løpe gjennom veldig gamle vedtak
         """.trimIndent()
 
@@ -184,13 +193,16 @@ class HistorikkRepository(private val dataSource: DataSource) {
 
         const val vanligTidsbufferUker = 78L // 52 uker gjenopptak + 6 måneder tilbakejustering
         const val stansTidsbufferUker = 119L // foreldrepenger med 80% utbetalt, trillinger, alenemor
+
+        const val maksimalTidUbehandletAA115Uker = 26L // maksimal behandlingstid vi regner for AA115-vedtak
+        const val maksimalTidUbehandletAAPUker = 26L // maksimal behandlingstid vi regner for AAP-vedtak
+        const val nedreGrenseModifisertSidenAAPUker = 52 * 4L // uendret AAP-vedtak over særlig lang tid
+
         const val klageTidsbufferUker = 12L // buffertid etter klagen er behandlet
         const val ankeTidsbufferUker = 52L // buffertid etter anken er behandlet
-        const val maksimalTidUbehandletAA115Uker = 26L // maksimal behandlingstid vi regner for AA115-vedtak
-        const val maksimalTidUbehandletAAPUker = 52L // maksimal behandlingstid vi regner for AAP-vedtak
         const val maksimalTidUbehandletKlageAnkeUker = 52L // maksimal tid uten utfall for klager og anker
-        const val nedreGrenseModifisertSidenAAPUker = 52 * 4L // uendret AAP-vedtak over særlig lang tid
         const val nedreGrenseModifisertSidenKlageAnkeUker = 52 * 3L // uendret KLAN-vedtak over særlig lang tid
+
 
         fun hentAlleSignifikanteVedtakForPerson(
             arenaPersonId: Int, søknadMottattPå: LocalDate, connection: Connection
@@ -248,6 +260,7 @@ class HistorikkRepository(private val dataSource: DataSource) {
                 // S1b: AAP-vedtak under behandling
                 preparedStatement.setInt(p++, arenaPersonId)
                 preparedStatement.setDate(p++, vanligTidsbuffer)
+                preparedStatement.setDate(p++, maksimalTidUbehandletAAP)
                 preparedStatement.setDate(p++, maksimalTidUbehandletAAP)
                 preparedStatement.setDate(p++, maksimalTidUendretAAP)
 
