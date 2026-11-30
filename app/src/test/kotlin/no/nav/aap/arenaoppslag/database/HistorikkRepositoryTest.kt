@@ -277,7 +277,7 @@ class HistorikkRepositoryTest : H2TestBase("flyway/eksisterer") {
                             (DATE '${maksimalTidUendret.plusDays(1)}')
                         ) endret(dato)
                         WHERE (status.kode <> 'OPPRE' OR utfall.kode IS NULL OR utfall.kode = 'NEI')
-                          AND (status.kode <> 'MOTAT' OR utfall.kode IS NULL)
+                          AND (status.kode <> 'MOTAT' OR utfall.kode IS NULL OR utfall.kode = 'NEI')
                           AND NOT (
                               type.kode IN ('O', 'E', 'G')
                               AND status.kode IN ('IVERK', 'AVSLU')
@@ -303,7 +303,7 @@ class HistorikkRepositoryTest : H2TestBase("flyway/eksisterer") {
                     WHERE v.person_id = ?
                       AND (
                           v.utfallkode IS NULL OR v.utfallkode = 'JA'
-                          OR (v.utfallkode = 'NEI' AND v.vedtakstatuskode IN ('OPPRE', 'REGIS', 'INNST'))
+                          OR (v.utfallkode = 'NEI' AND v.vedtakstatuskode IN ('OPPRE', 'MOTAT', 'REGIS', 'INNST'))
                       )
                       AND v.rettighetkode = 'AAP'
                       AND NOT (fra_dato > til_dato AND (til_dato IS NOT NULL AND fra_dato IS NOT NULL))
@@ -373,7 +373,7 @@ class HistorikkRepositoryTest : H2TestBase("flyway/eksisterer") {
                     .anyMatch { it.tilDato == null }
                 assertThat(vedtakUnderBehandling.filter { it.statusKode in setOf("OPPRE", "MOTAT") })
                     .extracting("statusKode", "utfallkode")
-                    .containsOnly(tuple("OPPRE", null), tuple("OPPRE", "NEI"), tuple("MOTAT", null))
+                    .containsOnly(tuple("OPPRE", null), tuple("OPPRE", "NEI"), tuple("MOTAT", null), tuple("MOTAT", "NEI"))
                 assertThat(signifikanteVedtak).containsExactlyElementsOf(forventedeVedtak)
             } finally {
                 connection.rollback()
@@ -431,7 +431,7 @@ class HistorikkRepositoryTest : H2TestBase("flyway/eksisterer") {
 
     @Test
     fun `tar bare med ferske NEI-vedtak under behandling for AAP og stanser`() {
-        val maksimalTidUbehandlet = testDato.minusWeeks(HistorikkRepository.maksimalTidUbehandletAAPUker)
+        val maksimalTidUbehandlet = testDato.minusWeeks(26)
         val forventedeVedtakIder = mutableListOf<Int>()
         var vedtakId = 3000000
 
@@ -467,7 +467,7 @@ class HistorikkRepositoryTest : H2TestBase("flyway/eksisterer") {
                                 statement.setDate(8, Date.valueOf(endret))
                                 statement.executeUpdate()
 
-                                if (status in setOf("OPPRE", "REGIS", "INNST") && endret > maksimalTidUbehandlet) {
+                                if (status in setOf("OPPRE", "MOTAT", "REGIS", "INNST") && endret > maksimalTidUbehandlet) {
                                     forventedeVedtakIder.add(vedtakId)
                                 }
                                 vedtakId++
