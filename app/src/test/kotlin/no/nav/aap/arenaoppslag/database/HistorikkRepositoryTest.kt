@@ -382,6 +382,54 @@ class HistorikkRepositoryTest : H2TestBase("flyway/eksisterer") {
     }
 
     @Test
+    fun `ekskluderer bare åpne stanser med metadata for automatisk stans`() {
+        val automatiskBegrunnelse =
+            "Arbeidsavklaringspenger er stanset da til-dato for vedtaket er passert."
+
+        h2.connection.use { connection ->
+            connection.autoCommit = false
+            try {
+                connection.createStatement().use { statement ->
+                    statement.executeUpdate(
+                        """
+                        INSERT INTO vedtak (
+                            vedtak_id, sak_id, vedtakstatuskode, vedtaktypekode, utfallkode,
+                            rettighetkode, person_id, fra_dato, til_dato, aetatenhet_behandler,
+                            lopenrsak, aar, lopenrvedtak, aktfasekode, dato_mottatt, mod_dato,
+                            reg_user, begrunnelse
+                        )
+                        SELECT
+                            metadata.id, 13, 'IVERK', 'S', 'JA',
+                            'AAP', 992, DATE '$testDato', metadata.til_dato, '4402',
+                            13, 2021, metadata.id, 'IKKE', DATE '$testDato', DATE '$testDato',
+                            metadata.reg_user, metadata.begrunnelse
+                        FROM (VALUES
+                            (4000000, 'GRENSESN', '$automatiskBegrunnelse', CAST(NULL AS DATE)),
+                            (4000001, 'ANNEN', '$automatiskBegrunnelse', NULL),
+                            (4000002, NULL, '$automatiskBegrunnelse', NULL),
+                            (4000003, 'GRENSESN', 'Annen begrunnelse', NULL),
+                            (4000004, 'GRENSESN', NULL, NULL),
+                            (4000005, NULL, NULL, NULL),
+                            (4000006, 'GRENSESN', '$automatiskBegrunnelse', DATE '$testDato')
+                        ) metadata(id, reg_user, begrunnelse, til_dato)
+                        """.trimIndent()
+                    )
+                }
+
+                val signifikanteVedtak = HistorikkRepository.hentAlleSignifikanteVedtakForPerson(
+                    992, testDato, connection
+                )
+                assertThat(signifikanteVedtak.map { it.vedtakId })
+                    .containsExactlyInAnyOrder(
+                        4000001, 4000002, 4000003, 4000004, 4000005, 4000006
+                    )
+            } finally {
+                connection.rollback()
+            }
+        }
+    }
+
+    @Test
     fun `tar bare med ferske NEI-vedtak under behandling for AAP og stanser`() {
         val maksimalTidUbehandlet = testDato.minusWeeks(HistorikkRepository.maksimalTidUbehandletAAPUker)
         val forventedeVedtakIder = mutableListOf<Int>()
