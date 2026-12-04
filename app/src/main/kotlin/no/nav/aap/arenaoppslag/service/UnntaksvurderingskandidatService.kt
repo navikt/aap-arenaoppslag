@@ -116,7 +116,7 @@ class UnntaksvurderingskandidatService(
                     && vedtak.rettighetkode == "AAP"
                     && vedtak.statusKode in listOf("IVERK", "AVSLU")
                     && vedtak.fraOgMed != null
-                    && vedtak.fraOgMed.isAfter(fraOgMed)
+                    && !vedtak.fraOgMed.isBefore(fraOgMed)
                     && (løpende.tilDato == null || !vedtak.fraOgMed.isAfter(løpende.tilDato))
         }
     }

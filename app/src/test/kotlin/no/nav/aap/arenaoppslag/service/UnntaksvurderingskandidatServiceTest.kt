@@ -282,6 +282,13 @@ class UnntaksvurderingskandidatServiceTest {
     }
 
     @Test
+    fun `stans som starter samme dag som løpende vedtak utelater personen`() {
+        val stans = stans11_12Vedtak(idag.minusDays(700)).copy(tilDato = null)
+
+        assertThat(service.klassifiser(løpende(), emptyList(), listOf(stans), vindu)).isNull()
+    }
+
+    @Test
     fun `stans før løpende vedtak startet utelater ikke personen`() {
         val stans = stans11_12Vedtak(idag.minusDays(800)).copy(tilDato = idag.minusDays(790))
 
