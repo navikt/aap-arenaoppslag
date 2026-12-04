@@ -54,6 +54,23 @@ class VedtakRepository(private val dataSource: DataSource) {
         }
     }
 
+    fun hentVedtakForSaker(sakIder: Collection<SakId>): Map<SakId, List<ArenaVedtakRad>> {
+        if (sakIder.isEmpty()) return emptyMap()
+
+        return dataSource.connection.use { con ->
+            sakIder.map { it.id }.distinct().chunked(MAKS_ANTALL_I_IN_LISTE).flatMap { bolk ->
+                // Oracle støtter ikke listeparametere i PreparedStatement, så vi interpolerer direkte.
+                // Trygt fordi sak-ID-ene er heltall fra databasen.
+                val query = selectVedtakForSaker.replace(SAK_ID_LISTE_TOKEN, bolk.joinToString(","))
+                con.createParameterizedQuery(query).use { preparedStatement ->
+                    preparedStatement.executeQuery().map { row ->
+                        SakId(row.getInt("sak_id")) to mapperForArenaVedtakRad(row)
+                    }
+                }
+            }
+        }.groupBy({ (sakId, _) -> sakId }, { (_, vedtak) -> vedtak })
+    }
+
     fun hentForsteInnvilgetVedtakForSak(saksId: SakId): ArenaVedtakRad? {
         return dataSource.connection.use { con ->
             selectForsteInnvilgetVedtakForSak(saksId, con)
@@ -227,6 +244,24 @@ class VedtakRepository(private val dataSource: DataSource) {
                 return resultSet.map { mapperForArenaVedtakRad(it) }.toList()
             }
         }
+
+        private const val MAKS_ANTALL_I_IN_LISTE = 999
+        private const val SAK_ID_LISTE_TOKEN = "?:sakider"
+
+        @Language("OracleSql")
+        private val selectVedtakForSaker = """
+        SELECT v.sak_id, v.vedtak_id, v.lopenrvedtak, v.vedtakstatuskode, vs.vedtakstatusnavn, v.vedtaktypekode,
+               vt.vedtaktypenavn, v.fra_dato, v.til_dato, v.rettighetkode, rt.rettighetnavn, v.utfallkode, v.begrunnelse,
+               v.brukerid_ansvarlig, v.brukerid_beslutter, v.vedtak_id_relatert,
+               a.aktfasekode, a.aktfasenavn
+          FROM vedtak v
+          LEFT JOIN vedtaktype vt ON vt.vedtaktypekode = v.vedtaktypekode
+          LEFT JOIN vedtakstatus vs ON v.vedtakstatuskode = vs.vedtakstatuskode
+          LEFT JOIN aktivitetfase a ON a.aktfasekode = v.aktfasekode
+          LEFT JOIN rettighettype rt ON rt.rettighetkode = v.rettighetkode
+         WHERE v.sak_id IN ($SAK_ID_LISTE_TOKEN)
+        """.trimIndent()
+
 
         @Language("OracleSql")
         private val selectForsteInnvilgetVedtakForSak = """

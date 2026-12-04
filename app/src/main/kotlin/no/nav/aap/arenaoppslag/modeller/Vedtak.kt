@@ -153,6 +153,23 @@ data class ArenaVedtakMedDetaljer(
         return fraOgMed != null && tilDato != null && tilDato.isBefore(fraOgMed)
     }
 
+    fun erEget11_12VedtakEtter(dato: LocalDate?): Boolean =
+        erAap11_12KandidatEtter(dato) && vedtaktypeKode == "O" && utfallkode == "NEI"
+
+    fun erStansvedtakMed11_12Etter(dato: LocalDate?): Boolean =
+        erAap11_12KandidatEtter(dato) && vedtaktypeKode == "S" && utfallkode == "JA"
+
+    private fun erAap11_12KandidatEtter(dato: LocalDate?): Boolean =
+        fraOgMed != null
+                && fraOgMed.isAfter(dato)
+                && rettighetkode == "AAP"
+                && aktivitetsfaseKode in AKTIVITETSFASER_11_12
+                && statusKode in listOf("IVERK", "AVSLU")
+
+    companion object {
+        val AKTIVITETSFASER_11_12 = listOf("AU", "UA")
+    }
+
     fun medSamordning(samordning: SamordningMedInstitusjon?) = copy(
         institusjonOpphold = samordning?.institusjonOpphold,
         andreYtelser = samordning?.andreYtelser ?: emptyList(),
