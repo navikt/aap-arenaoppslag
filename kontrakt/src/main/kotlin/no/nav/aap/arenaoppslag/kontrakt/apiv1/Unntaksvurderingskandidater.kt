@@ -4,13 +4,14 @@ import java.time.LocalDate
 
 public enum class Kvotetype {
     /**
-     * Personen bruker av ordinær kvote. Kandidat for første vurdering av unntak etter § 11-12.
+     * Ingen 11-12-vurdering er gjort. Kandidat for vurdering av unntak etter § 11-12.
      * Det er [Unntaksvurderingskandidat.maxdatoOrdinaer] som er innen 12 uker.
      */
     ORDINAER,
 
     /**
-     * Personen bruker av unntakskvoten og har kvote igjen. Kandidat for ny vurdering av unntak etter § 11-12.
+     * Unntak er innvilget, men gjeldende vedtak går ikke til [Unntaksvurderingskandidat.maxdatoUnntak].
+     * Kandidat for ny vurdering av unntak etter § 11-12 for å forlenge vedtaket.
      * Det er [GjeldendeVedtak.tilDato] som er innen 12 uker.
      */
     UNNTAK,

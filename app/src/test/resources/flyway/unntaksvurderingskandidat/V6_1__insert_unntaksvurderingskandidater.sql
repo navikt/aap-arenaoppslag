@@ -8,7 +8,7 @@ values (30001, '00000030001', 'Test', 'Ordinaer innenfor'),
        (30003, '00000030003', 'Test', 'Avslag registrert frem i tid'),
        (30004, '00000030004', 'Test', 'Innvilget paa stans frem i tid'),
        (30005, '00000030005', 'Test', 'Unntak innenfor'),
-       (30006, '00000030006', 'Test', 'Siste unntaksaar'),
+       (30006, '00000030006', 'Test', 'Vedtak til maks unntak'),
        (30007, '00000030007', 'Test', 'Unntak uten maksdato'),
        (30008, '00000030008', 'Test', 'Avslag paa loepende'),
        (30009, '00000030009', 'Test', 'Passert'),
@@ -60,10 +60,10 @@ values
      DATEADD('DAY', -700, CURRENT_DATE), DATEADD('DAY', 20, CURRENT_DATE), DATE '2023-01-01', '4402'),
     (3000402, 30004, 30004, 2023, 30004, 2, 'IVERK', 'S', 'JA', 'AAP', 'AU',
      DATEADD('DAY', 21, CURRENT_DATE), NULL, DATE '2023-01-01', '4402'),
-    -- 30005: i første unntaksperiode, vedtaket går ut om 40 dager
+    -- 30005: innvilget unntak, vedtaket går ut om 40 dager og før maksdato for unntak
     (3000501, 30005, 30005, 2022, 30005, 1, 'IVERK', 'O', 'JA', 'AAP', 'UA',
      DATEADD('DAY', -300, CURRENT_DATE), DATEADD('DAY', 40, CURRENT_DATE), DATE '2022-01-01', '4402'),
-    -- 30006: i siste unntaksperiode, vedtaket går helt til maksdato for unntak
+    -- 30006: innvilget unntak, vedtaket går allerede til maksdato for unntak
     (3000601, 30006, 30006, 2021, 30006, 1, 'IVERK', 'O', 'JA', 'AAP', 'UA',
      DATEADD('DAY', -300, CURRENT_DATE), DATEADD('DAY', 40, CURRENT_DATE), DATE '2021-01-01', '4402'),
     -- 30007: innvilget unntak, men maksdato for unntak mangler
@@ -99,7 +99,7 @@ values
     -- 30015: ordinær maksdato i dag
     (3001501, 30015, 30015, 2023, 30015, 1, 'IVERK', 'O', 'JA', 'AAP', 'UA',
      DATEADD('DAY', -700, CURRENT_DATE), CURRENT_DATE, DATE '2023-01-01', '4402'),
-    -- 30016: i første unntaksperiode, men ny vurdering er registrert frem i tid
+    -- 30016: innvilget unntak, men ny vurdering er registrert frem i tid
     (3001601, 30016, 30016, 2022, 30016, 1, 'IVERK', 'O', 'JA', 'AAP', 'UA',
      DATEADD('DAY', -300, CURRENT_DATE), DATEADD('DAY', 40, CURRENT_DATE), DATE '2022-01-01', '4402'),
     (3001602, 30016, 30016, 2022, 30016, 2, 'IVERK', 'O', 'NEI', 'AAP', 'UA',

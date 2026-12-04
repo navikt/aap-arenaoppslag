@@ -17,7 +17,7 @@ import java.time.LocalDate
 /**
  * Finner personer som snart trenger en vurdering av unntak etter § 11-12:
  * - [Kvotetype.ORDINAER]: ingen unntaksvurdering, og ordinær maksdato er innen 12 uker.
- * - [Kvotetype.UNNTAK]: unntak er innvilget, til-dato er innen 12 uker, og det er mer unntakskvote igjen.
+ * - [Kvotetype.UNNTAK]: unntak er innvilget, til-dato er innen 12 uker og før maksdato for unntak.
  */
 class UnntaksvurderingskandidatService(
     private val unntaksvurderingskandidatRepository: UnntaksvurderingskandidatRepository,
@@ -70,7 +70,7 @@ class UnntaksvurderingskandidatService(
 
         val kvotetype = when (faktaPåLøpende.firstOrNull { it.kode == UNNTAKAAP }?.somBooleanVerdi()) {
             null -> Kvotetype.ORDINAER.takeIf { løpende.maxdatoOrdinaer?.let { it in vindu } == true }
-            true -> Kvotetype.UNNTAK.takeIf { harUnntakskvoteIgjenOgTilDatoIVinduet(løpende, vindu) }
+            true -> Kvotetype.UNNTAK.takeIf { kanForlengesTilMaksdatoUnntakOgTilDatoIVinduet(løpende, vindu) }
             false -> null
         }
 
@@ -87,7 +87,7 @@ class UnntaksvurderingskandidatService(
         return løpende.tilDato != null
     }
 
-    private fun harUnntakskvoteIgjenOgTilDatoIVinduet(
+    private fun kanForlengesTilMaksdatoUnntakOgTilDatoIVinduet(
         løpende: ArenaVedtakMedMaxdato,
         vindu: ClosedRange<LocalDate>,
     ): Boolean {
@@ -100,7 +100,7 @@ class UnntaksvurderingskandidatService(
             return false
         }
         val tilDato = løpende.tilDato
-        // Går vedtaket helt til maksdato for unntak, er hele unntakskvoten brukt og ingen ny vurdering mulig
+        // Går vedtaket allerede til maksdato for unntak, er det ingenting å forlenge med en ny vurdering
         return tilDato != null && tilDato.isBefore(maxdatoUnntak) && tilDato in vindu
     }
 

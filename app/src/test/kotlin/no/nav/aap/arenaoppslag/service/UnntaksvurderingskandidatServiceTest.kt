@@ -191,7 +191,7 @@ class UnntaksvurderingskandidatServiceTest {
     }
 
     @Test
-    fun `innvilget unntak der vedtaket går til maksdato for unntak er siste periode og ikke med`() {
+    fun `innvilget unntak der vedtaket går til maksdato for unntak er ikke med`() {
         for (maxdatoUnntak in listOf(idag.plusDays(40), idag.plusDays(39))) {
             val løpende = løpende(tilDato = idag.plusDays(40), maxdatoUnntak = maxdatoUnntak)
 
@@ -246,7 +246,7 @@ class UnntaksvurderingskandidatServiceTest {
     }
 
     @Test
-    fun `ny vurdering registrert frem i tid utelater person i første unntaksperiode`() {
+    fun `ny vurdering registrert frem i tid utelater person med innvilget unntak`() {
         val tilDato = idag.plusDays(40)
         val løpende = løpende(tilDato = tilDato, maxdatoUnntak = idag.plusDays(400))
         val nyVurdering = eget11_12Vedtak(tilDato.plusDays(1)).copy(fakta = listOf(unntakaap("J")))

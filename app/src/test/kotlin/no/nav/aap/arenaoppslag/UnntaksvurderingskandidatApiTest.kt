@@ -53,7 +53,7 @@ class UnntaksvurderingskandidatApiTest : H2TestBase("flyway/unntaksvurderingskan
             assertThat(kandidater.keys).doesNotContain(
                 "2023-30003", // avslag registrert frem i tid
                 "2023-30004", // innvilget unntak registrert på stans frem i tid
-                "2021-30006", // siste unntaksperiode
+                "2021-30006", // vedtaket går allerede til maksdato for unntak
                 "2022-30007", // innvilget unntak uten maksdato for unntak
                 "2023-30008", // avslag på løpende vedtak
                 "2023-30009", // passert
