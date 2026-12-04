@@ -135,7 +135,7 @@ values (3000302, 'UNNTAKAAP', 'N', DATE '2023-01-01'),
        (3001601, 'UNNTAKAAP', 'J', DATE '2022-01-01'),
        (3001602, 'UNNTAKAAP', 'J', DATE '2022-01-01');
 
--- 30017: løpende vedtak uten til_dato er en datafeil og skal ikke velges
+-- 30017: løpende vedtak uten til_dato er en datafeil. Repositoryet henter det, tjenesten logger og utelater det.
 insert into PERSON (PERSON_ID, FODSELSNR, FORNAVN, ETTERNAVN)
 values (30017, '00000030017', 'Test', 'Uten til-dato');
 
@@ -151,3 +151,24 @@ values (3001701, 30017, 30017, 2023, 30017, 1, 'IVERK', 'O', 'JA', 'AAP', 'UA',
 
 insert into V_VEDTAK_MAXDATO (VEDTAK_ID, MAX_DATO, MAX_UNNTAK_DATO)
 values (3001701, DATEADD('DAY', 30, CURRENT_DATE), DATEADD('DAY', 760, CURRENT_DATE));
+
+-- 30018: gyldig vedtak og nyere vedtak uten til_dato. Vedtaket uten til_dato velges som nyeste,
+-- slik at personen logges som datafeil i stedet for å bli vurdert på det gyldige vedtaket.
+insert into PERSON (PERSON_ID, FODSELSNR, FORNAVN, ETTERNAVN)
+values (30018, '00000030018', 'Test', 'Gyldig og uten til-dato');
+
+insert into SAK (SAK_ID, SAKSKODE, REG_DATO, REG_USER, MOD_DATO, MOD_USER, TABELLNAVNALIAS,
+                 OBJEKT_ID, AAR, LOPENRSAK, SAKSTATUSKODE)
+values (30018, 'AA', DATE '2023-01-01', 'TEST', DATE '2023-01-01', 'TEST', 'PERS', 30018, 2023, 30018, 'AKTIV');
+
+insert into VEDTAK (VEDTAK_ID, SAK_ID, PERSON_ID, AAR, LOPENRSAK, LOPENRVEDTAK, VEDTAKSTATUSKODE,
+                    VEDTAKTYPEKODE, UTFALLKODE, RETTIGHETKODE, AKTFASEKODE, FRA_DATO, TIL_DATO,
+                    DATO_MOTTATT, AETATENHET_BEHANDLER)
+values (3001801, 30018, 30018, 2023, 30018, 1, 'IVERK', 'O', 'JA', 'AAP', 'UA',
+        DATEADD('DAY', -700, CURRENT_DATE), DATEADD('DAY', 30, CURRENT_DATE), DATE '2023-01-01', '4402'),
+       (3001802, 30018, 30018, 2023, 30018, 2, 'IVERK', 'E', 'JA', 'AAP', 'UA',
+        DATEADD('DAY', -100, CURRENT_DATE), NULL, DATE '2023-01-01', '4402');
+
+insert into V_VEDTAK_MAXDATO (VEDTAK_ID, MAX_DATO, MAX_UNNTAK_DATO)
+values (3001801, DATEADD('DAY', 30, CURRENT_DATE), DATEADD('DAY', 760, CURRENT_DATE)),
+       (3001802, DATEADD('DAY', 30, CURRENT_DATE), DATEADD('DAY', 760, CURRENT_DATE));

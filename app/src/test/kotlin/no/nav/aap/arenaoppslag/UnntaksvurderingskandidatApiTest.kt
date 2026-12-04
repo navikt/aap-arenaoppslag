@@ -63,6 +63,7 @@ class UnntaksvurderingskandidatApiTest : H2TestBase("flyway/unntaksvurderingskan
                 "2023-30013", // stanset
                 "2022-30016", // ny vurdering registrert frem i tid
                 "2023-30017", // mangler til-dato
+                "2023-30018", // nyeste vedtak mangler til-dato
             )
         }
     }

@@ -16,8 +16,15 @@ class UnntaksvurderingskandidatRepositoryTest : H2TestBase("flyway/unntaksvurder
 
         assertThat(vedtak.map { it.vedtakId }).containsExactlyInAnyOrder(
             3000101, 3000301, 3000401, 3000501, 3000601, 3000701, 3000801,
-            3011201, 3001301, 3001401, 3001501, 3001601,
+            3011201, 3001301, 3001401, 3001501, 3001601, 3001701, 3001802,
         )
+    }
+
+    @Test
+    fun `vedtak uten til-dato velges som nyeste foran gyldig vedtak`() {
+        val vedtak = repository.hentLøpendeVedtakMedFristIPerioden(idag, idag.plusWeeks(12))
+
+        assertThat(vedtak.map { it.vedtakId }).contains(3001802).doesNotContain(3001801)
     }
 
     @Test
@@ -42,10 +49,12 @@ class UnntaksvurderingskandidatRepositoryTest : H2TestBase("flyway/unntaksvurder
     }
 
     @Test
-    fun `utelater vedtak uten til-dato`() {
+    fun `henter vedtak uten til-dato når ordinær maksdato er i perioden, så tjenesten kan logge dem`() {
         val vedtak = repository.hentLøpendeVedtakMedFristIPerioden(idag, idag.plusWeeks(12))
+            .single { it.vedtakId == 3001701 }
 
-        assertThat(vedtak.map { it.vedtakId }).doesNotContain(3001701)
+        assertThat(vedtak.tilDato).isNull()
+        assertThat(vedtak.maxdatoOrdinaer).isEqualTo(idag.plusDays(30))
     }
 
     @Test

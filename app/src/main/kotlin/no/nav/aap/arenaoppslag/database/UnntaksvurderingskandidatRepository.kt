@@ -44,7 +44,7 @@ class UnntaksvurderingskandidatRepository(private val dataSource: DataSource) {
                         v.til_dato,
                         v.rettighetkode,
                         v.utfallkode,
-                        ROW_NUMBER() OVER (PARTITION BY v.person_id ORDER BY v.til_dato DESC, v.vedtak_id DESC) as rn
+                        ROW_NUMBER() OVER (PARTITION BY v.person_id ORDER BY v.til_dato DESC NULLS FIRST, v.vedtak_id DESC) as rn
                     FROM vedtak v
                     WHERE v.rettighetkode = 'AAP'
                         AND v.utfallkode = 'JA'
@@ -53,10 +53,11 @@ class UnntaksvurderingskandidatRepository(private val dataSource: DataSource) {
                         -- ignorer ugyldiggjorte vedtak og etterregistrerte vedtak:
                         AND v.fra_dato IS NOT NULL
                         AND NOT ((v.fra_dato IS NOT NULL and v.til_dato IS NOT NULL) AND v.fra_dato > v.til_dato)
-                        -- Bare løpende vedtak er aktuelle. Vedtak av type O, E og G skal alltid ha til_dato
-                        -- (se SakRepository), så manglende til_dato er en datafeil og utelates.
-                        AND v.til_dato IS NOT NULL
-                        AND v.til_dato >= ?
+                        -- Bare løpende vedtak er aktuelle. Siden nyeste vedtak velges etter synkende til_dato,
+                        -- endrer ikke filteret hvilket vedtak som er nyeste, men det gir langt færre rader å sortere.
+                        -- Vedtak uten til_dato er en datafeil for O, E og G, men slippes gjennom slik at
+                        -- tjenesten kan logge dem.
+                        AND (v.til_dato IS NULL OR v.til_dato >= ?)
                 ) WHERE rn = 1
             )
             SELECT nv.sak_id, s.aar, s.lopenrsak, nv.vedtak_id, nv.lopenrvedtak, nv.vedtaktypekode, nv.aktfasekode,
