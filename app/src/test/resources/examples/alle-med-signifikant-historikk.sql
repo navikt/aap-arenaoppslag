@@ -4,100 +4,208 @@
 -- kreves i arena-q1:
 -- alter session set current_schema = "ARENA_TILGANG_AAP";
 
--- antall saker totalt i arena-historikken
-select count(distinct sak_id) as totalt_tall from vedtak;
-
--- antall signifikante saker med denne utgaven av filter-spørringer
-select count(distinct sak_id) as nyeste_tall
-from (SELECT sak_id,
-             vedtakstatuskode,
-             vedtaktypekode,
-             fra_dato,
-             til_dato,
-             rettighetkode,
-             utfallkode
-      FROM vedtak v
-      WHERE (v.utfallkode IS NULL OR v.utfallkode != 'AVBRUTT')
-        AND v.rettighetkode = 'AAP'
-        AND v.MOD_DATO >= DATE '2020-08-18'                                                   -- ytelse: unngå å løpe gjennom veldig gamle vedtak
-        AND NOT (fra_dato > til_dato AND (til_dato IS NOT NULL AND fra_dato IS NOT NULL))     -- filtrer ut ugyldiggjorte vedtak
-        AND ((fra_dato IS NOT NULL OR til_dato IS NOT NULL) OR vedtakstatuskode IN ('OPPRE', 'MOTAT', 'REGIS',
-                                                                                    'INNST')) -- filtrer ut etterregistrerte vedtak, men behold vedtak som er under behandling
-        AND (
-          (vedtaktypekode IN ('O', 'E', 'G') AND
-           (til_dato IS NULL OR til_dato >= DATE '2025-02-18')) -- vanlig tidsbuffer
-              OR
-          (vedtaktypekode = 'S' AND NOT EXISTS(select vedtak_id
-                                               from vedtak vv
-                                               where vv.lopenrvedtak > v.lopenrvedtak
-                                                 and vv.vedtak_id = v.vedtak_id_relatert
-                                                 and vv.vedtaktypekode != 'S')
-              AND
-           (fra_dato IS NULL OR fra_dato >= DATE '2024-05-07')) -- ekstra tidsbuffer for Stans, som bare har fra_dato
-          )
-        AND NOT (utfallkode = 'NEI' AND til_dato IS NULL AND
-                 (fra_dato IS NOT NULL AND fra_dato <= DATE '2025-02-18'))                    -- utfallkode NEI vil ha åpen til_dato, så ekskluder disse når de er gamle
+-- antall unike personer totalt i den signifikante arena-historikken
+WITH relevante_aap_vedtak AS (SELECT v.sak_id,
+                                     v.vedtak_id,
+                                     v.aar,
+                                     v.lopenrvedtak,
+                                     v.lopenrsak,
+                                     v.vedtakstatuskode,
+                                     v.vedtaktypekode,
+                                     v.fra_dato AS fra_dato,
+                                     v.til_dato AS til_dato,
+                                     v.rettighetkode,
+                                     v.aktfasekode,
+                                     v.utfallkode,
+                                     v.reg_dato,
+                                     v.mod_dato,
+                                     v.person_id
+                              FROM vedtak v
+                              WHERE v.utfallkode = 'JA'
+                                AND v.vedtakstatuskode IN ('IVERK', 'AVSLU')
+                                AND v.rettighetkode = 'AAP'
+                                AND fra_dato IS NOT NULL
+                                AND til_dato IS NOT NULL
+                                AND fra_dato <= til_dato
+                                AND vedtaktypekode IN ('O', 'E', 'G')
+                                AND til_dato >= DATE '2025-06-03'
+                                AND v.mod_dato >= DATE '2022-12-06'),
+     relevante_aap_vedtak_under_behandling AS (SELECT v.sak_id,
+                                                      v.vedtak_id,
+                                                      v.aar,
+                                                      v.lopenrvedtak,
+                                                      v.lopenrsak,
+                                                      v.vedtakstatuskode,
+                                                      v.vedtaktypekode,
+                                                      v.fra_dato AS fra_dato,
+                                                      v.til_dato AS til_dato,
+                                                      v.rettighetkode,
+                                                      v.aktfasekode,
+                                                      v.utfallkode,
+                                                      v.reg_dato,
+                                                      v.mod_dato,
+                                                      v.person_id
+                                               FROM vedtak v
+                                               WHERE v.rettighetkode = 'AAP'
+                                                 AND v.vedtaktypekode IN ('O', 'E', 'G')
+                                                 AND v.vedtakstatuskode IN ('OPPRE', 'MOTAT', 'REGIS', 'INNST')
+                                                 AND NOT (
+                                                   (til_dato IS NOT NULL AND fra_dato IS NOT NULL)
+                                                       AND fra_dato > til_dato
+                                                   )
+                                                 AND (v.til_dato IS NULL OR v.til_dato >= DATE '2025-06-03')
+                                                 AND (v.utfallkode IS NULL OR v.utfallkode != 'AVBRUTT')
+                                                 AND (
+                                                   (v.utfallkode IS NULL AND v.mod_dato > DATE '2026-06-02')
+                                                       OR (
+                                                       v.utfallkode = 'NEI'
+                                                           AND vedtakstatuskode IN ('OPPRE', 'MOTAT', 'REGIS', 'INNST')
+                                                           AND v.mod_dato > DATE '2026-06-02'
+                                                       )
+                                                       OR (v.utfallkode = 'JA' AND v.mod_dato >= DATE '2022-12-06')
+                                                   )),
+     stanser_paa_aap AS (SELECT v.sak_id,
+                                v.vedtak_id,
+                                v.aar,
+                                v.lopenrvedtak,
+                                v.lopenrsak,
+                                v.vedtakstatuskode,
+                                v.vedtaktypekode,
+                                v.fra_dato AS fra_dato,
+                                v.til_dato AS til_dato,
+                                v.rettighetkode,
+                                v.aktfasekode,
+                                v.utfallkode,
+                                v.reg_dato,
+                                v.mod_dato,
+                                v.person_id
+                         FROM vedtak v
+                         WHERE (
+                             v.utfallkode IS NULL
+                                 OR v.utfallkode = 'JA'
+                                 OR (
+                                 v.utfallkode = 'NEI'
+                                     AND vedtakstatuskode IN ('OPPRE', 'MOTAT', 'REGIS', 'INNST')
+                                 )
+                             )
+                           AND v.rettighetkode = 'AAP'
+                           AND NOT (
+                             (til_dato IS NOT NULL AND fra_dato IS NOT NULL)
+                                 AND fra_dato > til_dato
+                             )
+                           AND (
+                             (fra_dato IS NOT NULL OR til_dato IS NOT NULL)
+                                 OR vedtakstatuskode IN ('OPPRE', 'MOTAT', 'REGIS', 'INNST')
+                             )
+                           AND vedtaktypekode = 'S'
+                           AND (
+                             (v.til_dato IS NOT NULL AND til_dato >= DATE '2025-06-03')
+                                 OR (
+                                 til_dato IS NULL
+                                     AND (fra_dato IS NULL OR fra_dato >= DATE '2024-08-20')
+                                     AND NOT (
+                                     til_dato IS NULL
+                                         AND reg_user IS NOT NULL
+                                         AND reg_user = 'GRENSESN'
+                                         AND begrunnelse IS NOT NULL
+                                         AND begrunnelse =
+                                             'Arbeidsavklaringspenger er stanset da til-dato for vedtaket er passert.'
+                                     )
+                                 )
+                             )
+                           AND NOT (
+                             (v.utfallkode IS NULL OR v.utfallkode = 'NEI')
+                                 AND v.mod_dato <= DATE '2026-06-02'
+                             )
+                           AND v.mod_dato >= DATE '2022-12-06'),
+     relevante_11_5_vedtak AS (SELECT v.sak_id,
+                                      v.vedtak_id,
+                                      v.aar,
+                                      v.lopenrvedtak,
+                                      v.lopenrsak,
+                                      v.vedtakstatuskode,
+                                      v.vedtaktypekode,
+                                      v.fra_dato AS fra_dato,
+                                      v.til_dato AS til_dato,
+                                      v.rettighetkode,
+                                      v.aktfasekode,
+                                      v.utfallkode,
+                                      v.reg_dato,
+                                      v.mod_dato,
+                                      v.person_id
+                               FROM vedtak v
+                               WHERE v.rettighetkode = 'AA115'
+                                 AND v.utfallkode IS NULL
+                                 AND v.mod_dato >= DATE '2026-06-02'),
+     relevante_klager AS (SELECT v.sak_id,
+                                 v.vedtak_id,
+                                 v.aar,
+                                 v.lopenrvedtak,
+                                 v.lopenrsak,
+                                 v.vedtakstatuskode,
+                                 v.vedtaktypekode,
+                                 CAST(NULL AS DATE)                    AS fra_dato,
+                                 TO_DATE(vf.vedtakverdi, 'DD-MM-YYYY') AS til_dato,
+                                 v.rettighetkode,
+                                 v.aktfasekode,
+                                 v.utfallkode,
+                                 v.reg_dato,
+                                 v.mod_dato,
+                                 v.person_id
+                          FROM vedtak v
+                                   LEFT JOIN vedtakfakta vf
+                                             ON vf.vedtak_id = v.vedtak_id
+                                                 AND vf.vedtakfaktakode = 'INNVF'
+                          WHERE v.rettighetkode IN ('KLAG1', 'KLAG2')
+                            AND (v.utfallkode IS NULL OR v.utfallkode NOT IN ('AVBRUTT', 'TRUKK'))
+                            AND (
+                              vf.vedtakverdi IS NULL
+                                  OR TO_DATE(vf.vedtakverdi, 'DD-MM-YYYY') >= DATE '2026-09-08'
+                              )
+                            AND (v.utfallkode IS NOT NULL OR v.mod_dato > DATE '2025-12-02')
+                            AND v.mod_dato >= DATE '2023-12-05'),
+     relevante_anker AS (SELECT v.sak_id,
+                                v.vedtak_id,
+                                v.aar,
+                                v.lopenrvedtak,
+                                v.lopenrsak,
+                                v.vedtakstatuskode,
+                                v.vedtaktypekode,
+                                CAST(NULL AS DATE) AS fra_dato,
+                                CAST(NULL AS DATE) AS til_dato,
+                                v.rettighetkode,
+                                v.aktfasekode,
+                                v.utfallkode,
+                                v.reg_dato,
+                                v.mod_dato,
+                                v.person_id
+                         FROM vedtak v
+                                  LEFT JOIN vedtakfakta vf
+                                            ON vf.vedtak_id = v.vedtak_id
+                                                AND vf.vedtakfaktakode = 'INNVF'
+                         WHERE v.rettighetkode = 'ANKE'
+                           AND (v.utfallkode IS NULL OR v.utfallkode NOT IN ('AVBRUTT', 'TRUKK'))
+                           AND (
+                             vf.vedtakverdi IS NULL
+                                 OR TO_DATE(vf.vedtakverdi, 'DD-MM-YYYY') >= DATE '2025-12-02'
+                             )
+                           AND (v.utfallkode IS NOT NULL OR v.mod_dato > DATE '2025-12-02')
+                           AND v.mod_dato >= DATE '2023-12-05')
+SELECT COUNT(DISTINCT person_id) AS antall_personer
+FROM (SELECT person_id
+      FROM relevante_aap_vedtak
       UNION ALL
-      SELECT sak_id,
-             vedtakstatuskode,
-             vedtaktypekode,
-             fra_dato,
-             til_dato,
-             rettighetkode,
-             utfallkode
-      FROM vedtak v
-      WHERE (v.utfallkode IS NULL OR v.utfallkode != 'AVBRUTT')
-        AND v.rettighetkode = 'AA115'
-        AND v.MOD_DATO >= DATE '2020-08-18'                                                   -- ytelse: unngå å løpe gjennom veldig gamle vedtak
-        AND NOT (fra_dato > til_dato AND (til_dato IS NOT NULL AND fra_dato IS NOT NULL))     -- filtrer ut ugyldiggjorte vedtak
-        AND ((fra_dato IS NOT NULL OR til_dato IS NOT NULL) OR vedtakstatuskode IN ('OPPRE', 'MOTAT', 'REGIS',
-                                                                                    'INNST')) -- filtrer ut etterregistrerte vedtak, men behold vedtak som er under behandling
-        AND (
-          (vedtaktypekode IN ('O', 'E', 'G') AND
-           (til_dato IS NULL OR til_dato >= DATE '2025-02-18')) -- vanlig tidsbuffer
-              OR
-          (vedtaktypekode = 'S' AND NOT EXISTS(select vedtak_id
-                                               from vedtak vv
-                                               where vv.lopenrvedtak > v.lopenrvedtak
-                                                 and vv.vedtak_id = v.vedtak_id_relatert
-                                                 and vv.vedtaktypekode != 'S')
-              AND
-           (fra_dato IS NULL OR fra_dato >= DATE '2024-05-07')) -- ekstra tidsbuffer for Stans, som bare har fra_dato
-          )
-        AND NOT (utfallkode = 'NEI' AND til_dato IS NULL)                                     -- bruker fikk avslag
+      SELECT person_id
+      FROM relevante_aap_vedtak_under_behandling
       UNION ALL
-      -- INNVF er satt for alle klager. Den får alltid en dato-verdi når utfallet av klagen registreres.
--- Dersom den er null, er klagen fortsatt under behandling.
-      SELECT v.sak_id,
-             vedtakstatuskode,
-             vedtaktypekode,
-             CAST(NULL AS DATE)                    AS fra_dato,
-             TO_DATE(vf.vedtakverdi, 'DD-MM-YYYY') AS til_dato,
-             v.rettighetkode,
-             v.utfallkode
-      FROM vedtak v
-               JOIN vedtakfakta vf ON vf.vedtak_id = v.vedtak_id
-      WHERE (v.utfallkode IS NULL OR v.utfallkode != 'AVBRUTT')
-        AND v.rettighetkode IN ('KLAG1', 'KLAG2')
-        AND v.MOD_DATO >= DATE '2020-08-18' -- ytelse: unngå å løpe gjennom veldig gamle vedtak
-        AND vf.vedtakfaktakode = 'INNVF'
-        -- Vi regner klager med null INNVF som åpne. Klager med fersk INNVF-dato regnes også som åpne, pga. det tar tid før AAP-vedtakene registreres.
-        -- Og at det kan komme en ny klage eller anke etter at klagen er behandlet og avslått. Anker sjekkes for seg selv.
-        AND (vf.vedtakverdi IS NULL OR TO_DATE(vf.vedtakverdi, 'DD-MM-YYYY') >= DATE '2025-02-18')
-        -- Dersom klagen ble innvilget for mer enn 6 mnd siden, regnes den som ikke relevant lenger. Ekskluder disse.
-        AND NOT (vf.vedtakverdi IS NOT NULL AND TO_DATE(vf.vedtakverdi, 'DD-MM-YYYY') <= DATE '2026-02-18' AND
-                 v.utfallkode IN ('JA', 'DELVIS'))
+      SELECT person_id
+      FROM stanser_paa_aap
       UNION ALL
-      SELECT v.sak_id,
-             vedtakstatuskode,
-             vedtaktypekode,
-             CAST(NULL AS DATE) AS fra_dato,
-             CAST(NULL AS DATE) AS til_dato,
-             v.rettighetkode,
-             v.utfallkode
-      FROM vedtak v
-               JOIN vedtakfakta vf ON vf.vedtak_id = v.vedtak_id
-      WHERE (v.utfallkode IS NULL OR v.utfallkode != 'AVBRUTT')
-        AND rettighetkode = 'ANKE'
-        AND v.MOD_DATO >= DATE '2020-08-18' -- ytelse: unngå å løpe gjennom veldig gamle vedtak
-     );
+      SELECT person_id
+      FROM relevante_11_5_vedtak
+      UNION ALL
+      SELECT person_id
+      FROM relevante_klager
+      UNION ALL
+      SELECT person_id
+      FROM relevante_anker) resultater;
