@@ -23,6 +23,11 @@ spec:
       cpu: 500m
       memory: 512Mi
   terminationGracePeriodSeconds: 30
+  startup:
+    path: /actuator/live
+    initialDelay: 25
+    periodSeconds: 5
+    failureThreshold: 8
   liveness:
     path: /actuator/live
     initialDelay: 3
