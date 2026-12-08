@@ -53,6 +53,9 @@ spec:
         - application: arenavisningsklient
           cluster: {{cluster}}-gcp
           namespace: aap
+        - application: unntaksvurdering
+          cluster: {{cluster}}-gcp
+          namespace: aap
         - application: postmottak-backend
           cluster: {{cluster}}-gcp
           namespace: aap
