@@ -94,13 +94,7 @@ class HistorikkRepository(private val dataSource: DataSource) {
                 (v.til_dato IS NOT NULL AND til_dato >= ?) -- vanlig tidsbuffer, stansen har til_dato
                   OR
                  -- Bruk ekstra tidsbuffer for åpne Stanser.
-                (til_dato IS NULL AND (fra_dato IS NULL OR fra_dato >= ?)
-                  -- Ekskluder stansede vedtak som er automatisk stanset kun pga. at til-dato for vedtaket er passert:
-                  AND NOT ( til_dato IS NULL AND
-                      reg_user IS NOT NULL AND reg_user = 'GRENSESN'
-                      AND begrunnelse IS NOT NULL AND begrunnelse = 'Arbeidsavklaringspenger er stanset da til-dato for vedtaket er passert.'
-                  )
-                )
+                (til_dato IS NULL AND (fra_dato IS NULL OR fra_dato >= ?))
           )
           AND NOT ((v.utfallkode IS NULL OR v.utfallkode = 'NEI') AND v.mod_dato <= ?) -- opprettet men ikke behandlet på lang tid, ekskluder disse
           AND v.MOD_DATO >= ? -- ytelse: unngå å løpe gjennom veldig gamle vedtak
@@ -195,7 +189,7 @@ class HistorikkRepository(private val dataSource: DataSource) {
         const val stansTidsbufferUker = 119L // foreldrepenger med 80% utbetalt, trillinger, alenemor
 
         const val maksimalTidUbehandletAA115Uker = 26L // maksimal behandlingstid vi regner for AA115-vedtak
-        const val maksimalTidUbehandletAAPUker = 26L // maksimal behandlingstid vi regner for AAP-vedtak
+        const val maksimalTidUbehandletAAPUker = 52L // maksimal behandlingstid vi regner for AAP-vedtak
         const val nedreGrenseModifisertSidenAAPUker = 52 * 4L // uendret AAP-vedtak over særlig lang tid
 
         const val klageTidsbufferUker = 12L // buffertid etter klagen er behandlet

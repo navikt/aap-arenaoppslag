@@ -382,7 +382,7 @@ class HistorikkRepositoryTest : H2TestBase("flyway/eksisterer") {
     }
 
     @Test
-    fun `ekskluderer bare åpne stanser med metadata for automatisk stans`() {
+    fun `inkluderer stanser uavhengig av metadata for automatisk stans`() {
         val automatiskBegrunnelse =
             "Arbeidsavklaringspenger er stanset da til-dato for vedtaket er passert."
 
@@ -421,7 +421,7 @@ class HistorikkRepositoryTest : H2TestBase("flyway/eksisterer") {
                 )
                 assertThat(signifikanteVedtak.map { it.vedtakId })
                     .containsExactlyInAnyOrder(
-                        4000001, 4000002, 4000003, 4000004, 4000005, 4000006
+                        4000000, 4000001, 4000002, 4000003, 4000004, 4000005, 4000006
                     )
             } finally {
                 connection.rollback()
@@ -430,8 +430,8 @@ class HistorikkRepositoryTest : H2TestBase("flyway/eksisterer") {
     }
 
     @Test
-    fun `tar bare med ferske NEI-vedtak under behandling for AAP og stanser`() {
-        val maksimalTidUbehandlet = testDato.minusWeeks(26)
+    fun `tar med NEI-vedtak under behandling for AAP og stanser endret for mindre enn 52 uker siden`() {
+        val maksimalTidUbehandlet = testDato.minusWeeks(52)
         val forventedeVedtakIder = mutableListOf<Int>()
         var vedtakId = 3000000
 
@@ -455,6 +455,8 @@ class HistorikkRepositoryTest : H2TestBase("flyway/eksisterer") {
                                 maksimalTidUbehandlet.minusDays(1),
                                 maksimalTidUbehandlet,
                                 maksimalTidUbehandlet.plusDays(1),
+                                testDato.minusWeeks(39),
+                                testDato.minusWeeks(26),
                                 testDato,
                             )) {
                                 statement.setInt(1, vedtakId)
