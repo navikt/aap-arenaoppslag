@@ -12,17 +12,19 @@ class VedtakfaktaRepository(private val dataSource: DataSource) {
         if (vedtakIder.isEmpty()) return emptyMap()
 
         return dataSource.connection.use { con ->
-            val query = queryMedVedtakIdListe(vedtakIder)
-            con.createParameterizedQuery(query).use { preparedStatement ->
-                preparedStatement.executeQuery()
-                    .map { row -> mapperForVedtakfaktaRad(row) }
-                    .groupBy { it.vedtakId }
-                    .mapValues { (_, rader) -> rader.map { it.tilArenaVedtakfakta() } }
+            // Oracle tillater maks 1000 elementer i en IN-liste
+            vedtakIder.distinct().chunked(MAKS_ANTALL_I_IN_LISTE).flatMap { bolk ->
+                con.createParameterizedQuery(queryMedVedtakIdListe(bolk)).use { preparedStatement ->
+                    preparedStatement.executeQuery().map { row -> mapperForVedtakfaktaRad(row) }
+                }
             }
+                .groupBy { it.vedtakId }
+                .mapValues { (_, rader) -> rader.map { it.tilArenaVedtakfakta() } }
         }
     }
 
     companion object {
+        private const val MAKS_ANTALL_I_IN_LISTE = 999
         private const val VEDTAK_ID_LISTE_TOKEN = "?:vedtakider"
 
         private fun queryMedVedtakIdListe(vedtakIder: List<Int>): String {

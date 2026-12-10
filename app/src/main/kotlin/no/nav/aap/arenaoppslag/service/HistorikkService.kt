@@ -128,26 +128,12 @@ class HistorikkService(
         // Hvor dataene ligger avhenger av om 11-12 vurderingen er gjort etter gammel eller ny prosedyre.
 
         // Er 11-12 vurderingen registrert etter ny prosedyre?
-        val eget11_12vedtak = vedtakeneISisteSak.filter {
-            it.fraOgMed != null
-                    && it.fraOgMed.isAfter(sisteLøpendeVedtak?.tilDato)
-                    && it.vedtaktypeKode == "O"
-                    && it.utfallkode == "NEI"
-                    && it.rettighetkode == "AAP"
-                    && it.aktivitetsfaseKode in listOf("AU", "UA")
-                    && it.statusKode in listOf("IVERK", "AVSLU")
-        }
+        val eget11_12vedtak = vedtakeneISisteSak.filter { it.erEget11_12VedtakEtter(sisteLøpendeVedtak?.tilDato) }
         val faktaPåEget11_12Vedtak = hentUnntakFraVedtakfakta(eget11_12vedtak, sakId)
 
         // Er 11-12 vurderingen registrert på et Stans-vedtak?
         val stansvedtakMed11_12 = vedtakeneISisteSak.filter {
-            it.fraOgMed != null
-                    && it.fraOgMed.isAfter(sisteLøpendeVedtak?.tilDato)
-                    && it.vedtaktypeKode == "S"
-                    && it.utfallkode == "JA"
-                    && it.rettighetkode == "AAP"
-                    && it.aktivitetsfaseKode in listOf("AU", "UA")
-                    && it.statusKode in listOf("IVERK", "AVSLU")
+            it.erStansvedtakMed11_12Etter(sisteLøpendeVedtak?.tilDato)
         }
         val faktaPåStanset11_12Vedtak = hentUnntakFraVedtakfakta(stansvedtakMed11_12, sakId)
 
