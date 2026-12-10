@@ -76,4 +76,38 @@ class VedtakServiceTest {
 
         verify(exactly = 0) { vedtakfaktaRepository.hentForVedtakIder(any()) }
     }
+
+    @Test
+    fun `harLøpendeVedtak gjelder fra og med fraOgMed til og med tilDato`() {
+        every { vedtakRepository.hentSisteLøpendeVedtakDetalj(personId) } returns vedtak
+
+        assertThat(service.harLøpendeVedtak(personId, vedtak.fraOgMed!!.minusDays(1))).isFalse
+        assertThat(service.harLøpendeVedtak(personId, vedtak.fraOgMed)).isTrue
+        assertThat(service.harLøpendeVedtak(personId, vedtak.tilDato!!)).isTrue
+        assertThat(service.harLøpendeVedtak(personId, vedtak.tilDato.plusDays(1))).isFalse
+
+        verify(exactly = 0) { vedtakfaktaRepository.hentForVedtakIder(any()) }
+    }
+
+    @Test
+    fun `harLøpendeVedtak uten tilDato er åpent fremover`() {
+        every { vedtakRepository.hentSisteLøpendeVedtakDetalj(personId) } returns vedtak.copy(tilDato = null)
+
+        assertThat(service.harLøpendeVedtak(personId, LocalDate.of(2999, 12, 31))).isTrue
+        assertThat(service.harLøpendeVedtak(personId, vedtak.fraOgMed!!.minusDays(1))).isFalse
+    }
+
+    @Test
+    fun `harLøpendeVedtak er false uten vedtak`() {
+        every { vedtakRepository.hentSisteLøpendeVedtakDetalj(personId) } returns null
+
+        assertThat(service.harLøpendeVedtak(personId, LocalDate.of(2025, 6, 1))).isFalse
+    }
+
+    @Test
+    fun `harLøpendeVedtak er false uten fraOgMed`() {
+        every { vedtakRepository.hentSisteLøpendeVedtakDetalj(personId) } returns vedtak.copy(fraOgMed = null)
+
+        assertThat(service.harLøpendeVedtak(personId, LocalDate.of(2025, 6, 1))).isFalse
+    }
 }

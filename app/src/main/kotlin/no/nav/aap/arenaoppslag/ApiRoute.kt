@@ -16,6 +16,8 @@ import no.nav.aap.arenaoppslag.service.PersonService
 import no.nav.aap.arenaoppslag.service.PosteringService
 import no.nav.aap.arenaoppslag.service.SakService
 import no.nav.aap.arenaoppslag.service.TelleverkService
+import no.nav.aap.arenaoppslag.service.VedtakService
+import java.time.LocalDate
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.SakerRequest as SakerRequestV1
 
 fun Route.historikk(
@@ -229,6 +231,27 @@ fun Route.vedtakForPerson(sakOgVedtakService: SakOgVedtakService, personService:
 
             call.respond(HttpStatusCode.OK, vedtak)
         }
+}
+
+fun Route.lopendeVedtak(vedtakService: VedtakService, personService: PersonService) {
+    post("/person/vedtak/lopende") {
+        logger.info("Sjekker om person har løpende AAP-vedtak i Arena")
+        val request: VedtakForPersonRequest = call.receive()
+
+        val personidentifikator = PersonIdentifikator.fromString(request.personidentifikator)
+        if (personidentifikator == null) {
+            logger.info("Personidentifikator er på et ugyldig format")
+            return@post call.respond(HttpStatusCode.BadRequest)
+        }
+
+        // Ukjent person i Arena betyr at personen ikke har løpende vedtak, ikke en feil
+        val personId = personService.hentPersonIdentifikator(personidentifikator)
+            ?: return@post call.respond(HttpStatusCode.OK, LopendeVedtakResponse.nei)
+
+        val harLøpendeVedtak = vedtakService.harLøpendeVedtak(personId, LocalDate.now())
+        val response = if (harLøpendeVedtak) LopendeVedtakResponse.ja else LopendeVedtakResponse.nei
+        call.respond(HttpStatusCode.OK, response)
+    }
 }
 
 fun Route.telleverk(telleverkService: TelleverkService, personService: PersonService) {

@@ -18,6 +18,7 @@ import no.nav.aap.arenaoppslag.kontrakt.apiv1.ArenaSakMedVedtakResponse
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.HarHistorikkRequest
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.HarHistorikkResponse
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.HistorikkStatusDetaljResponse
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.LopendeVedtakResponse
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.MaksdatoMedVedtakResponse
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.MaksdatoRequest
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.MaksdatoSamordningRequest
@@ -119,6 +120,13 @@ class ArenaOppslagGateway(private val tokenProvider: AzureTokenGen, private val 
     ): List<ArenaVedtakMedDetaljer> =
         gjørArenaOppslag<List<ArenaVedtakMedDetaljer>, VedtakForPersonRequest>(
             "/api/v1/person/vedtak/detaljert", req
+        ).getOrThrow()
+
+    suspend fun hentLopendeVedtak(
+        req: VedtakForPersonRequest
+    ): LopendeVedtakResponse =
+        gjørArenaOppslag<LopendeVedtakResponse, VedtakForPersonRequest>(
+            "/api/v1/person/vedtak/lopende", req
         ).getOrThrow()
 
     suspend fun hentSakerByFnr(

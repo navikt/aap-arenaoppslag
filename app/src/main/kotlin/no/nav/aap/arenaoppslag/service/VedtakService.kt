@@ -4,6 +4,7 @@ import no.nav.aap.arenaoppslag.database.VedtakRepository
 import no.nav.aap.arenaoppslag.database.VedtakfaktaRepository
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakMedMaxdato
 import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
+import java.time.LocalDate
 
 class VedtakService(
     private val vedtakRepository: VedtakRepository,
@@ -24,5 +25,14 @@ class VedtakService(
             unntaksvilkaarGjelderFra = korrigertUnntaksdato,
             unntaksvilkaarInnvilget = unntakInnvilget,
         )
+    }
+
+    fun harLøpendeVedtak(personId: ArenaPersonId, dato: LocalDate): Boolean {
+        // Spørringen gir bare det nyeste gyldige vedtaket, ikke om det gjelder på datoen.
+        // Stans håndteres ved at Arena setter til_dato på det stansede vedtaket.
+        val vedtak = vedtakRepository.hentSisteLøpendeVedtakDetalj(personId) ?: return false
+        val fraOgMed = vedtak.fraOgMed ?: return false
+        val tilDato = vedtak.tilDato ?: LocalDate.MAX // til_dato = null betyr åpen periode
+        return dato in fraOgMed..tilDato
     }
 }

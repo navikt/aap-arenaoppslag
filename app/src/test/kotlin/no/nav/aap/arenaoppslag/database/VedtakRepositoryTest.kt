@@ -49,6 +49,20 @@ class VedtakRepositoryTest : H2TestBase("flyway/minimumtest", "flyway/vedtakrepo
     }
 
     @Test
+    fun `hentSisteLøpendeVedtakDetalj finner ikke vedtak som ikke er iverksatt`() {
+        val sak = VedtakRepository(h2).hentSisteLøpendeVedtakDetalj(ArenaPersonId(1204))
+
+        assertThat(sak).isNull()
+    }
+
+    @Test
+    fun `hentSisteLøpendeVedtakDetalj finner ikke stansvedtak`() {
+        val sak = VedtakRepository(h2).hentSisteLøpendeVedtakDetalj(ArenaPersonId(1205))
+
+        assertThat(sak).isNull()
+    }
+
+    @Test
     fun `hente aktfasePerioder`() {
         val forventetVedtaksperioder = listOf(
             VedtakStatus(
