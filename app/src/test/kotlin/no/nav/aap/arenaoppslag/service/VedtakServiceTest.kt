@@ -5,6 +5,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import no.nav.aap.arenaoppslag.database.VedtakRepository
 import no.nav.aap.arenaoppslag.database.VedtakfaktaRepository
+import no.nav.aap.arenaoppslag.modeller.ArenaVedtak
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakMedMaxdato
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakfakta
 import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
@@ -78,36 +79,31 @@ class VedtakServiceTest {
     }
 
     @Test
-    fun `harLøpendeVedtak gjelder fra og med fraOgMed til og med tilDato`() {
-        every { vedtakRepository.hentSisteLøpendeVedtakDetalj(personId) } returns vedtak
+    fun `harLøpendeVedtak er true når et vedtak gjelder på datoen`() {
+        val dato = LocalDate.of(2025, 6, 1)
+        every { vedtakRepository.hentGjeldendeAapVedtakForPersonPåDato(personId, dato) } returns ArenaVedtak(
+            vedtakId = 10,
+            sakId = "1",
+            statusKode = "IVERK",
+            vedtaktypeKode = "O",
+            fraOgMed = LocalDate.of(2025, 2, 1),
+            tilDato = null,
+            rettighetkode = "AAP",
+            utfallkode = "JA",
+            aktivitetsfaseKode = "UA",
+        )
 
-        assertThat(service.harLøpendeVedtak(personId, vedtak.fraOgMed!!.minusDays(1))).isFalse
-        assertThat(service.harLøpendeVedtak(personId, vedtak.fraOgMed)).isTrue
-        assertThat(service.harLøpendeVedtak(personId, vedtak.tilDato!!)).isTrue
-        assertThat(service.harLøpendeVedtak(personId, vedtak.tilDato.plusDays(1))).isFalse
+        assertThat(service.harLøpendeVedtak(personId, dato)).isTrue
 
+        verify(exactly = 0) { vedtakRepository.hentSisteLøpendeVedtakDetalj(any()) }
         verify(exactly = 0) { vedtakfaktaRepository.hentForVedtakIder(any()) }
     }
 
     @Test
-    fun `harLøpendeVedtak uten tilDato er åpent fremover`() {
-        every { vedtakRepository.hentSisteLøpendeVedtakDetalj(personId) } returns vedtak.copy(tilDato = null)
+    fun `harLøpendeVedtak er false når ingen vedtak gjelder på datoen`() {
+        val dato = LocalDate.of(2025, 6, 1)
+        every { vedtakRepository.hentGjeldendeAapVedtakForPersonPåDato(personId, dato) } returns null
 
-        assertThat(service.harLøpendeVedtak(personId, LocalDate.of(2999, 12, 31))).isTrue
-        assertThat(service.harLøpendeVedtak(personId, vedtak.fraOgMed!!.minusDays(1))).isFalse
-    }
-
-    @Test
-    fun `harLøpendeVedtak er false uten vedtak`() {
-        every { vedtakRepository.hentSisteLøpendeVedtakDetalj(personId) } returns null
-
-        assertThat(service.harLøpendeVedtak(personId, LocalDate.of(2025, 6, 1))).isFalse
-    }
-
-    @Test
-    fun `harLøpendeVedtak er false uten fraOgMed`() {
-        every { vedtakRepository.hentSisteLøpendeVedtakDetalj(personId) } returns vedtak.copy(fraOgMed = null)
-
-        assertThat(service.harLøpendeVedtak(personId, LocalDate.of(2025, 6, 1))).isFalse
+        assertThat(service.harLøpendeVedtak(personId, dato)).isFalse
     }
 }

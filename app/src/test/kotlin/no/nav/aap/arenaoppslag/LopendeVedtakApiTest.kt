@@ -64,4 +64,9 @@ class LopendeVedtakApiTest : H2TestBase("flyway/minimumtest", "flyway/eksisterer
     fun `stanset vedtak er ikke løpende fordi Arena setter til-dato ved stans`() {
         assertThat(harLopendeVedtak("00000023005")).isFalse
     }
+
+    @Test
+    fun `iverksatt forlengelse som starter i fremtiden skjuler ikke vedtaket som gjelder nå`() {
+        assertThat(harLopendeVedtak("00000023007")).isTrue
+    }
 }

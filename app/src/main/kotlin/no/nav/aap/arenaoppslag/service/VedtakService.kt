@@ -27,12 +27,6 @@ class VedtakService(
         )
     }
 
-    fun harLøpendeVedtak(personId: ArenaPersonId, dato: LocalDate): Boolean {
-        // Spørringen gir bare det nyeste gyldige vedtaket, ikke om det gjelder på datoen.
-        // Stans håndteres ved at Arena setter til_dato på det stansede vedtaket.
-        val vedtak = vedtakRepository.hentSisteLøpendeVedtakDetalj(personId) ?: return false
-        val fraOgMed = vedtak.fraOgMed ?: return false
-        val tilDato = vedtak.tilDato ?: LocalDate.MAX // til_dato = null betyr åpen periode
-        return dato in fraOgMed..tilDato
-    }
+    fun harLøpendeVedtak(personId: ArenaPersonId, dato: LocalDate): Boolean =
+        vedtakRepository.hentGjeldendeAapVedtakForPersonPåDato(personId, dato) != null
 }
