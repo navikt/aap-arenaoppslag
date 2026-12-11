@@ -72,7 +72,45 @@ class VedtakRepository(private val dataSource: DataSource) {
         }
     }
 
+    fun hentGjeldendeAapVedtakForPersonPåDato(personId: ArenaPersonId, dato: LocalDate): ArenaVedtak? {
+        return dataSource.connection.use { con ->
+            selectGjeldendeAapVedtakForPersonPåDato(personId, dato, con)
+        }
+    }
+
     companion object {
+
+        // AVSLU tas med fordi vi tror at forrige vedtak avsluttes når et nytt iverksettes, men gjelder til det nye starter
+        @Language("OracleSql")
+        internal val selectGjeldendeAapVedtakForPersonPåDato = """
+        SELECT vedtak_id, vedtakstatuskode, vedtaktypekode, sak_id, fra_dato, til_dato, rettighetkode, aktfasekode,
+               utfallkode, lopenrsak, aar
+          FROM vedtak
+         WHERE person_id = ?
+           AND rettighetkode = 'AAP'
+           AND utfallkode = 'JA'
+           AND vedtakstatuskode IN ('IVERK', 'AVSLU')
+           AND vedtaktypekode IN ('O', 'E', 'G')
+           AND fra_dato <= ?
+           AND (til_dato IS NULL OR til_dato >= ?)
+         ORDER BY til_dato DESC NULLS FIRST, vedtak_id DESC
+         FETCH FIRST 1 ROW ONLY
+        """.trimIndent()
+
+        private fun selectGjeldendeAapVedtakForPersonPåDato(
+            personId: ArenaPersonId,
+            dato: LocalDate,
+            connection: Connection,
+        ): ArenaVedtak? {
+            connection.createParameterizedQuery(selectGjeldendeAapVedtakForPersonPåDato).use { preparedStatement ->
+                val datoAsDate = Date.valueOf(dato)
+                preparedStatement.setInt(1, personId.id)
+                preparedStatement.setDate(2, datoAsDate)
+                preparedStatement.setDate(3, datoAsDate)
+                val resultSet = preparedStatement.executeQuery()
+                return if (resultSet.next()) mapperForArenaVedtak(resultSet) else null
+            }
+        }
 
         @Language("OracleSql")
         internal val selectSisteVedtakSomIkkeErStansetOgPåvirkerKvote = """

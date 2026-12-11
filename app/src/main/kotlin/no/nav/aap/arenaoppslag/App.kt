@@ -165,12 +165,16 @@ private fun skapHistorikkService(datasource: DataSource): HistorikkService {
     val historikkRepository = HistorikkRepository(datasource)
     return HistorikkService(
         historikkRepository,
-        VedtakService(VedtakRepository(datasource), VedtakfaktaRepository(datasource)),
+        skapVedtakService(datasource),
         skapUtbetalingService(datasource),
         skapTelleverkService(datasource),
         skapSakOgVedtakService(datasource),
         skapVedtakfaktaService(datasource)
     )
+}
+
+private fun skapVedtakService(datasource: DataSource): VedtakService {
+    return VedtakService(VedtakRepository(datasource), VedtakfaktaRepository(datasource))
 }
 
 private fun skapSakOgVedtakService(datasource: DataSource): SakOgVedtakService {
@@ -276,6 +280,7 @@ private fun Application.routes(
     val telleverkService = skapTelleverkService(datasource)
     val personService = skapPersonService(datasource, pdlGateway)
     val historikkService = skapHistorikkService(datasource)
+    val vedtakService = skapVedtakService(datasource)
     val sakListeService = skapSakListeService(datasource)
     val utbetalingService = skapUtbetalingService(datasource)
     val saksopplysningService = skapSaksopplysningService(datasource)
@@ -310,6 +315,7 @@ private fun Application.routes(
                 samordning(sakListeService, personService, meldekortService)
                 utbetalinger(utbetalingService, personService)
                 vedtakForPerson(sakOgVedtakService, personService)
+                lopendeVedtak(vedtakService, personService)
                 sak(sakOgVedtakService)
             }
             route("/api/intern") {

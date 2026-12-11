@@ -49,6 +49,56 @@ class VedtakRepositoryTest : H2TestBase("flyway/minimumtest", "flyway/vedtakrepo
     }
 
     @Test
+    fun `hentSisteLøpendeVedtakDetalj finner ikke vedtak som ikke er iverksatt`() {
+        val sak = VedtakRepository(h2).hentSisteLøpendeVedtakDetalj(ArenaPersonId(1204))
+
+        assertThat(sak).isNull()
+    }
+
+    @Test
+    fun `hentSisteLøpendeVedtakDetalj finner ikke stansvedtak`() {
+        val sak = VedtakRepository(h2).hentSisteLøpendeVedtakDetalj(ArenaPersonId(1205))
+
+        assertThat(sak).isNull()
+    }
+
+    @Test
+    fun `hentGjeldendeAapVedtakForPersonPåDato gjelder fra og med fra-dato til og med til-dato`() {
+        val repo = VedtakRepository(h2)
+        val personId = ArenaPersonId(1201)
+
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(personId, LocalDate.of(2024, 12, 31))).isNull()
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(personId, LocalDate.of(2025, 1, 1))?.vedtakId)
+            .isEqualTo(12011)
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(personId, LocalDate.of(2026, 1, 1))?.vedtakId)
+            .isEqualTo(12011)
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(personId, LocalDate.of(2026, 1, 2))).isNull()
+    }
+
+    @Test
+    fun `hentGjeldendeAapVedtakForPersonPåDato lar ikke fremtidig forlengelse skjule gjeldende vedtak`() {
+        val repo = VedtakRepository(h2)
+        val personId = ArenaPersonId(1206)
+
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(personId, LocalDate.of(2025, 12, 10))?.vedtakId)
+            .isEqualTo(12061)
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(personId, LocalDate.of(2026, 1, 1))?.vedtakId)
+            .isEqualTo(12062)
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(personId, LocalDate.of(2999, 12, 31))?.vedtakId)
+            .isEqualTo(12062)
+    }
+
+    @Test
+    fun `hentGjeldendeAapVedtakForPersonPåDato utelater avslag, ikke iverksatte vedtak og stans`() {
+        val repo = VedtakRepository(h2)
+        val dato = LocalDate.of(2025, 6, 1)
+
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(ArenaPersonId(1202), dato)).isNull()
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(ArenaPersonId(1204), dato)).isNull()
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(ArenaPersonId(1205), dato)).isNull()
+    }
+
+    @Test
     fun `hente aktfasePerioder`() {
         val forventetVedtaksperioder = listOf(
             VedtakStatus(

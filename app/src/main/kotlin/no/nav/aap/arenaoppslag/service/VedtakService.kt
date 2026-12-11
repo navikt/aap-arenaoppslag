@@ -4,6 +4,7 @@ import no.nav.aap.arenaoppslag.database.VedtakRepository
 import no.nav.aap.arenaoppslag.database.VedtakfaktaRepository
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakMedMaxdato
 import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
+import java.time.LocalDate
 
 class VedtakService(
     private val vedtakRepository: VedtakRepository,
@@ -25,4 +26,7 @@ class VedtakService(
             unntaksvilkaarInnvilget = unntakInnvilget,
         )
     }
+
+    fun harLøpendeVedtak(personId: ArenaPersonId, dato: LocalDate): Boolean =
+        vedtakRepository.hentGjeldendeAapVedtakForPersonPåDato(personId, dato) != null
 }
