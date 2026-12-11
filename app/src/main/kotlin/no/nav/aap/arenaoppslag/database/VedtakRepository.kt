@@ -80,6 +80,7 @@ class VedtakRepository(private val dataSource: DataSource) {
 
     companion object {
 
+        // AVSLU tas med fordi vi tror at forrige vedtak avsluttes når et nytt iverksettes, men gjelder til det nye starter
         @Language("OracleSql")
         internal val selectGjeldendeAapVedtakForPersonPåDato = """
         SELECT vedtak_id, vedtakstatuskode, vedtaktypekode, sak_id, fra_dato, til_dato, rettighetkode, aktfasekode,
