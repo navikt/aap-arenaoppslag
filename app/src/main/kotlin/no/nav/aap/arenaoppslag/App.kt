@@ -312,7 +312,7 @@ private fun Application.routes(
                 telleverk(telleverkService, personService)
                 sakerForPerson(sakListeService, personService)
                 maksdato(sakListeService, personService)
-                samordning(sakListeService, personService, meldekortService)
+                samordning(vedtakService, personService, meldekortService)
                 utbetalinger(utbetalingService, personService)
                 vedtakForPerson(sakOgVedtakService, personService)
                 lopendeVedtak(vedtakService, personService)

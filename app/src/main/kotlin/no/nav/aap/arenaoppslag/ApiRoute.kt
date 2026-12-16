@@ -154,7 +154,7 @@ fun Route.maksdato(sakService: SakService, personService: PersonService) {
 
 }
 
-fun Route.samordning(sakService: SakService, personService: PersonService, meldekortService: MeldekortService) {
+fun Route.samordning(vedtakService: VedtakService, personService: PersonService, meldekortService: MeldekortService) {
     post("/samordning/person/maksdato") {
         logger.info("Henter maksdato-AAP for samordning på person")
         val request: MaksdatoSamordningRequest = call.receive()
@@ -165,10 +165,9 @@ fun Route.samordning(sakService: SakService, personService: PersonService, melde
         }
         val personId = personService.hentPersonIdentifikator(personidentifikator)
 
-        val response = personId?.let {
-            val sakMedSisteVedtakOgMaksdato = sakService.hentMaksdatoAapMedVedtakOgSakOgVedtaksfakta(personId)
-            MaksdatoSamordningResponse.from(sakMedSisteVedtakOgMaksdato)
-        } ?: MaksdatoSamordningResponse.INGEN // personen finnes ikke i Arena
+        val response = personId
+            ?.let { vedtakService.hentSisteLøpendeVedtakDetalj(it)?.tilSamordningResponse() }
+            ?: MaksdatoSamordningResponse.INGEN // personen finnes ikke i Arena, eller har ingen løpende vedtak
 
         call.respond(HttpStatusCode.OK, response)
     }
