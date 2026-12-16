@@ -2,11 +2,11 @@ package no.nav.aap.arenaoppslag.database
 
 import no.nav.aap.arenaoppslag.database.DbDato.fraDato
 import no.nav.aap.arenaoppslag.kontrakt.intern.Status
+import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtak
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakMedMaxdato
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakRad
 import no.nav.aap.arenaoppslag.modeller.Periode
-import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
 import no.nav.aap.arenaoppslag.modeller.SakId
 import no.nav.aap.arenaoppslag.modeller.VedtakStatus
 import org.intellij.lang.annotations.Language
@@ -25,6 +25,18 @@ class VedtakRepository(private val dataSource: DataSource) {
                 preparedStatement.setInt(1, personId.id)
                 val resultSet = preparedStatement.executeQuery()
                 if (resultSet.next()) mapperForArenaVedtakDetalj(resultSet) else null
+            }
+        }
+    }
+
+    fun hentVedtakUnderBehandlingEndretSisteHalvår(personId: ArenaPersonId, dato: LocalDate): List<ArenaVedtak> {
+        val datoMinus26Uker = dato.minusWeeks(26)
+        return dataSource.connection.use { connection ->
+            connection.createParameterizedQuery(selectVedtakUnderBehandlingEndretSisteHalvår).use { preparedStatement ->
+                preparedStatement.setInt(1, personId.id)
+                preparedStatement.setDate(2, Date.valueOf(datoMinus26Uker))
+                val resultSet = preparedStatement.executeQuery()
+                resultSet.map { row -> mapperForArenaVedtak(row) }.toList()
             }
         }
     }
@@ -146,6 +158,33 @@ class VedtakRepository(private val dataSource: DataSource) {
             FROM nyeste_vedtak nv
                 JOIN v_vedtak_maxdato vmd ON vmd.vedtak_id = nv.vedtak_id
             FETCH FIRST 1 ROW ONLY
+        """.trimIndent()
+
+
+        @Language("OracleSql")
+        internal val selectVedtakUnderBehandlingEndretSisteHalvår = """
+                SELECT v.sak_id,
+                    v.vedtak_id,
+                    v.vedtaktypekode,
+                    v.aktfasekode,
+                    v.fra_dato,
+                    v.til_dato,
+                    v.vedtakstatuskode,
+                    v.lopenrvedtak,
+                    v.lopenrsak,
+                    v.aar,
+                    v.rettighetkode,
+                    v.utfallkode
+                FROM vedtak v
+                WHERE v.person_id = ?
+                    AND (v.rettighetkode = 'AAP' OR v.rettighetkode = 'AA115')
+                    AND (v.utfallkode IS NULL OR v.utfallkode <> 'AVBRUTT') 
+                    AND v.vedtakstatuskode NOT IN ('IVERK','AVSLU', 'INNST')
+                    AND v.vedtaktypekode IN ('O', 'E', 'G')
+                    -- ignorer ugyldiggjorte vedtak:
+                    AND NOT ((v.fra_dato IS NOT NULL and v.til_dato IS NOT NULL) AND v.fra_dato > v.til_dato)
+                    -- ignorer vedtak som ikke er endret på mer enn et halvt år:
+                    AND v.mod_dato > ?
         """.trimIndent()
 
         @TestOnly

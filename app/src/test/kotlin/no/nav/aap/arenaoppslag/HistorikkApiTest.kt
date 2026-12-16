@@ -5,6 +5,7 @@ import no.nav.aap.arenaoppslag.database.H2TestBase
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.HarHistorikkRequest
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.HarHistorikkResponse
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.HistorikkStatusDetaljResponse
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.SakOgVedtakInfoRequest
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.SignifikantHistorikkRequest
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.SignifikantHistorikkResponse
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.TelleverkForPerson
@@ -138,6 +139,28 @@ class HistorikkApiTest : H2TestBase("flyway/minimumtest", "flyway/eksisterer", "
                 assertThat(detaljer.sisteVedtak.maxdatoAap).describedAs(person)
                     .isEqualTo(LocalDate.of(2027, 1, 31))
             }
+        }
+    }
+
+    @Test
+    fun `henter sak og vedtak info med og uten vedtak under behandling`() {
+        withTestServer(h2) { gateway ->
+            val sakOgVedtakUnderBehandling = gateway.hentSakOgVedtakInfo(
+                SakOgVedtakInfoRequest("00000022001", LocalDate.of(2025, 11, 1))
+            )
+            // har vedtak under behandling, men mod_dato mer enn 6 mnd siden.
+            val sakOgVedtakUtenVedtakUnderBehandling = gateway.hentSakOgVedtakInfo(
+                SakOgVedtakInfoRequest("00000022001", LocalDate.of(2026, 1, 1))
+            )
+
+            assertThat(sakOgVedtakUnderBehandling.harVedtakUnderBehandling).isTrue
+            assertThat(sakOgVedtakUtenVedtakUnderBehandling.harVedtakUnderBehandling).isFalse
+
+            assertThat(sakOgVedtakUnderBehandling.sisteSakOgVedtak?.sakId).isEqualTo(22001)
+            assertThat(sakOgVedtakUnderBehandling.sisteSakOgVedtak?.sisteVedtak?.vedtakId).isEqualTo(2200101)
+            assertThat(sakOgVedtakUtenVedtakUnderBehandling.sisteSakOgVedtak?.sakId).isEqualTo(22001)
+            assertThat(sakOgVedtakUtenVedtakUnderBehandling.sisteSakOgVedtak?.sisteVedtak?.vedtakId)
+                .isEqualTo(2200101)
         }
     }
 
