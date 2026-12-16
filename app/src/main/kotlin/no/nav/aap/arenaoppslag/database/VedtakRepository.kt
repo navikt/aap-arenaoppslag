@@ -178,7 +178,7 @@ class VedtakRepository(private val dataSource: DataSource) {
                 FROM vedtak v
                 WHERE v.person_id = ?
                     AND (v.rettighetkode = 'AAP' OR v.rettighetkode = 'AA115')
-                    AND v.utfallkode IS NULL -- vedtak under behandling
+                    AND (v.utfallkode IS NULL OR v.utfallkode <> 'AVBRUTT') 
                     AND v.vedtakstatuskode NOT IN ('IVERK','AVSLU', 'INNST')
                     AND v.vedtaktypekode IN ('O', 'E', 'G')
                     -- ignorer ugyldiggjorte vedtak:

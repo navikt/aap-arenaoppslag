@@ -26,13 +26,13 @@ class VedtakRepositoryTest : H2TestBase("flyway/minimumtest", "flyway/vedtakrepo
     }
 
     @Test
-    fun `finner ingen vedtak under behandling når alle vedtak er ferdigbehandlet`() {
+    fun `beholder vedtak med utfall JA og NEI men ikke AVBRUTT`() {
         val vedtak = VedtakRepository(h2).hentVedtakUnderBehandlingEndretSisteHalvår(
             ArenaPersonId(1204),
             LocalDate.of(2025, 2, 1),
         )
 
-        assertThat(vedtak).isEmpty()
+        assertThat(vedtak.map { it.vedtakId }).containsExactlyInAnyOrder(12041, 12042)
     }
 
     @Test
