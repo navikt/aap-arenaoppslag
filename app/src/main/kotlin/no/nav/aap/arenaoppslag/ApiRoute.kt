@@ -1,10 +1,29 @@
 package no.nav.aap.arenaoppslag
 
-import io.ktor.http.*
-import io.ktor.server.request.*
-import io.ktor.server.response.*
-import io.ktor.server.routing.*
-import no.nav.aap.arenaoppslag.kontrakt.apiv1.*
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.ArenaVedtak
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.ArenaVedtakMedDetaljer
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.HarHistorikkRequest
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.HarHistorikkResponse
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.HistorikkStatusDetaljResponse
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.LopendeVedtakResponse
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.MaksdatoMedVedtakResponse
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.MaksdatoRequest
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.MaksdatoSamordningRequest
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.MaksdatoSamordningResponse
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.SakOgVedtakInfoRequest
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.SakOgVedtakInfoResponse
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.SakerResponse
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.SignifikantHistorikkRequest
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.SignifikantHistorikkResponse
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.SisteUtbetalingerRequest
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.SisteUtbetalingerResponse
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.VedtakForPersonRequest
 import no.nav.aap.arenaoppslag.kontrakt.intern.TellerRequest
 import no.nav.aap.arenaoppslag.modeller.MeldekortStartukeRequest
 import no.nav.aap.arenaoppslag.modeller.MeldekortStartukeResponse
@@ -76,6 +95,24 @@ fun Route.historikk(
 
         call.respond(HttpStatusCode.OK, detaljer)
     }
+
+    post("/person/historikk/status/sak-og-vedtak-info") {
+        val request: SakOgVedtakInfoRequest = call.receive()
+        val personidentifikator = PersonIdentifikator.fromString(request.personidentifikator)
+        if (personidentifikator == null) {
+            logger.info("Personidentifikator er på et ugyldig format")
+            return@post call.respond(HttpStatusCode.BadRequest)
+        }
+        val personId = personService.hentPersonIdentifikator(personidentifikator) ?: return@post call.respond(
+            SakOgVedtakInfoResponse(
+                sisteSakOgVedtak = null,
+                harVedtakUnderBehandling = false
+            )
+        )
+
+        val sakOgVedtakInfo = historikkService.hentSakOgVedtakInfo(personId, request.søknadMottattDato)
+        call.respond(HttpStatusCode.OK, sakOgVedtakInfo)
+    }
 }
 
 fun Route.sakerForPerson(sakService: SakService, personService: PersonService) {
@@ -136,23 +173,23 @@ fun Route.samordning(sakService: SakService, personService: PersonService, melde
         call.respond(HttpStatusCode.OK, response)
     }
 
-        post("/samordning/meldekort/startuke") {
-            logger.info("Henter startuke for siste meldekort for person")
-            val request: MeldekortStartukeRequest = call.receive()
+    post("/samordning/meldekort/startuke") {
+        logger.info("Henter startuke for siste meldekort for person")
+        val request: MeldekortStartukeRequest = call.receive()
 
-            val personidentifikator = PersonIdentifikator.fromString(request.personidentifikator)
-            if (personidentifikator == null) {
-                logger.info("Personidentifikator er på et ugyldig format")
-                return@post call.respond(HttpStatusCode.BadRequest)
-            }
-            val personId = personService.hentPersonIdentifikator(personidentifikator)
-                ?: return@post call.respond(HttpStatusCode.OK, MeldekortStartukeResponse.ingen)
-
-            val response = meldekortService.hentStartukeForSisteMeldekort(personId)?.tilResponse()
-                ?: MeldekortStartukeResponse.ingen
-
-            call.respond(status = HttpStatusCode.OK, message = response)
+        val personidentifikator = PersonIdentifikator.fromString(request.personidentifikator)
+        if (personidentifikator == null) {
+            logger.info("Personidentifikator er på et ugyldig format")
+            return@post call.respond(HttpStatusCode.BadRequest)
         }
+        val personId = personService.hentPersonIdentifikator(personidentifikator)
+            ?: return@post call.respond(HttpStatusCode.OK, MeldekortStartukeResponse.ingen)
+
+        val response = meldekortService.hentStartukeForSisteMeldekort(personId)?.tilResponse()
+            ?: MeldekortStartukeResponse.ingen
+
+        call.respond(status = HttpStatusCode.OK, message = response)
+    }
 
 }
 
@@ -172,12 +209,12 @@ fun Route.sak(sakOgVedtakService: SakOgVedtakService) {
             return@get call.respond(HttpStatusCode.NotFound)
         }
 
-/*        tilgangService.medVerifisertSakTilgang(this, saksnummer) { godkjent ->
-            logger.info("Henter sak med vedtak")
-            val sak = sakOgVedtakService.hentSakMedVedtak(godkjent.autorisertSaksnummer)
+        /*        tilgangService.medVerifisertSakTilgang(this, saksnummer) { godkjent ->
+                    logger.info("Henter sak med vedtak")
+                    val sak = sakOgVedtakService.hentSakMedVedtak(godkjent.autorisertSaksnummer)
 
-            call.respond(status = HttpStatusCode.OK, message = sak?.tilKontrakt() ?: HttpStatusCode.NotFound)
-        }*/
+                    call.respond(status = HttpStatusCode.OK, message = sak?.tilKontrakt() ?: HttpStatusCode.NotFound)
+                }*/
 
         logger.info("Henter sak med vedtak")
         call.respond(status = HttpStatusCode.OK, message = sak.tilKontrakt())
@@ -201,14 +238,14 @@ fun Route.vedtakForPerson(sakOgVedtakService: SakOgVedtakService, personService:
         val vedtak: List<ArenaVedtak> = sakOgVedtakService.hentVedtakForPerson(personId)
             .map { it.tilKontrakt() }
 
-/*
-        tilgangService.medVerifisertPersonTilgang(this, personidentifikator) { godkjent ->
-            val vedtak: List<ArenaVedtak> = sakOgVedtakService.hentVedtakForPerson(godkjent.autorisertPerson)
-                .map { it.tilKontrakt() }
+        /*
+                tilgangService.medVerifisertPersonTilgang(this, personidentifikator) { godkjent ->
+                    val vedtak: List<ArenaVedtak> = sakOgVedtakService.hentVedtakForPerson(godkjent.autorisertPerson)
+                        .map { it.tilKontrakt() }
 
-            call.respond(HttpStatusCode.OK, vedtak)
-        }
-*/
+                    call.respond(HttpStatusCode.OK, vedtak)
+                }
+        */
 
         call.respond(HttpStatusCode.OK, vedtak)
     }
@@ -227,10 +264,10 @@ fun Route.vedtakForPerson(sakOgVedtakService: SakOgVedtakService, personService:
             ?: return@post call.respond(HttpStatusCode.NotFound, "Fant ikke personen i Arena")
 
         val vedtak: List<ArenaVedtakMedDetaljer> = sakOgVedtakService.hentVedtakDetaljerForPerson(personId)
-                .map { it.tilKontrakt() }
+            .map { it.tilKontrakt() }
 
-            call.respond(HttpStatusCode.OK, vedtak)
-        }
+        call.respond(HttpStatusCode.OK, vedtak)
+    }
 }
 
 fun Route.lopendeVedtak(vedtakService: VedtakService, personService: PersonService) {

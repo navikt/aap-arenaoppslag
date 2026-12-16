@@ -1,9 +1,9 @@
 package no.nav.aap.arenaoppslag.database
 
 import no.nav.aap.arenaoppslag.kontrakt.intern.Status
+import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakRad
 import no.nav.aap.arenaoppslag.modeller.Periode
-import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
 import no.nav.aap.arenaoppslag.modeller.SakId
 import no.nav.aap.arenaoppslag.modeller.Saksnummer
 import no.nav.aap.arenaoppslag.modeller.VedtakStatus
@@ -14,6 +14,40 @@ import org.junit.jupiter.api.Test
 import java.time.LocalDate
 
 class VedtakRepositoryTest : H2TestBase("flyway/minimumtest", "flyway/vedtakrepository") {
+
+    @Test
+    fun `henter bare åpne AAP- og 11-5-vedtak uten utfall også når fra-dato mangler`() {
+        val vedtak = VedtakRepository(h2).hentVedtakUnderBehandlingEndretSisteHalvår(
+            ArenaPersonId(1291),
+            LocalDate.of(2025, 12, 1),
+        )
+
+        assertThat(vedtak.map { it.vedtakId }).containsExactlyInAnyOrder(12911, 12912)
+    }
+
+    @Test
+    fun `finner ingen vedtak under behandling når alle vedtak er ferdigbehandlet`() {
+        val vedtak = VedtakRepository(h2).hentVedtakUnderBehandlingEndretSisteHalvår(
+            ArenaPersonId(1204),
+            LocalDate.of(2025, 2, 1),
+        )
+
+        assertThat(vedtak).isEmpty()
+    }
+
+    @Test
+    fun `henter bare vedtak endret mindre enn 26 uker før oppslagsdatoen`() {
+        val repository = VedtakRepository(h2)
+        val personId = ArenaPersonId(1291)
+
+        assertThat(
+            repository.hentVedtakUnderBehandlingEndretSisteHalvår(personId, LocalDate.of(2025, 12, 1))
+                .map { it.vedtakId }).containsExactlyInAnyOrder(12911, 12912)
+        assertThat(repository.hentVedtakUnderBehandlingEndretSisteHalvår(personId, LocalDate.of(2025, 12, 2)))
+            .isEmpty()
+        assertThat(repository.hentVedtakUnderBehandlingEndretSisteHalvår(personId, LocalDate.of(2025, 12, 3)))
+            .isEmpty()
+    }
 
     @Test
     fun `hentSisteLøpendeVedtakDetalj mapper sakens løpenummer uavhengig av vedtakets`() {
@@ -228,4 +262,6 @@ class VedtakRepositoryTest : H2TestBase("flyway/minimumtest", "flyway/vedtakrepo
             tuple("IVERK", "O", "OOP", "JA"),
         )
     }
+
+
 }

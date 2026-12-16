@@ -29,4 +29,8 @@ class VedtakService(
 
     fun harLøpendeVedtak(personId: ArenaPersonId, dato: LocalDate): Boolean =
         vedtakRepository.hentGjeldendeAapVedtakForPersonPåDato(personId, dato) != null
+
+    fun harVedtakUnderBehandling(personId: ArenaPersonId, dato: LocalDate): Boolean {
+        return vedtakRepository.hentVedtakUnderBehandlingEndretSisteHalvår(personId, dato).isNotEmpty()
+    }
 }
