@@ -36,20 +36,20 @@ class SamordningApiTest : H2TestBase("flyway/saklistetest") {
     }
 
     @Test
-    fun `Henter ut maksdato by fodselsnummer, person med Stans-vedtak`() {
+    fun `Henter ut maksdato by fodselsnummer, person med Stans-vedtak får siste løpende vedtak`() {
         withTestServer(h2) { gateway ->
-            val maksdatoForUkjenteSaker = gateway.hentMaksdatoSamordningByPerson(
+            val maksdatoForPersonMedStans = gateway.hentMaksdatoSamordningByPerson(
                 MaksdatoSamordningRequest("00000000100")
             )
-            assertThat(maksdatoForUkjenteSaker.sisteAktuelleVedtak).isNotNull()
             val expected = SamordningSisteVedtak(
-                vedtakId = 1109,
+                vedtakId = 1101,
                 saknummer = "2022-1102",
-                maksdato = null,
-                status = SamordningVedtakStatus.STANSET,
-                harForlengelseEtter11_12 = false
+                maksdato = LocalDate.of(2026, 6, 30),
+                status = SamordningVedtakStatus.LØPENDE,
+                harForlengelseEtter11_12 = false,
+                vedtakTil = LocalDate.of(2026, 6, 30),
             )
-            assertThat(maksdatoForUkjenteSaker.sisteAktuelleVedtak).isEqualTo(expected)
+            assertThat(maksdatoForPersonMedStans.sisteAktuelleVedtak).isEqualTo(expected)
         }
     }
 
