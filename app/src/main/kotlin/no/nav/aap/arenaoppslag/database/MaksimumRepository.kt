@@ -83,7 +83,7 @@ class MaksimumRepository(
                     dagsats = vedtakFakta.dagsfsam,
                     status = row.getString("vedtakstatuskode"),
                     saksnummer = row.getString("sak_id"),
-                    vedtaksdato = row.getString("fra_dato"),
+                    vedtaksdato = fraDato(row.getDate("fra_dato")),
                     rettighetsType = row.getString("aktfasekode"),
                     periode = vedtaksperiode,
                     beregningsgrunnlag = selectBeregningsgrunnlag(vedtakId, connection),

@@ -1,5 +1,6 @@
 package no.nav.aap.arenaoppslag.modeller
 
+import java.time.LocalDate
 import no.nav.aap.arenaoppslag.kontrakt.modeller.Maksimum as KontraktMaksimum
 
 
@@ -28,7 +29,7 @@ data class Vedtak(
     val status: String,
     val utfallkode: String?,
     val saksnummer: String,
-    val vedtaksdato: String, //reg_dato
+    val vedtaksdato: LocalDate?, //reg_dato
     val vedtaksTypeKode: String,
     val vedtaksTypeNavn: String,
     val periode: Periode,
