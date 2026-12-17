@@ -18,6 +18,7 @@ public data class SakOgVedtakInfoRequest(
 
 public data class SakOgVedtakInfoResponse(
     val sisteSakOgVedtak: SisteSakDetaljer?,
+    val sisteOrdinæreAapVedtak: VedtakMedMaksdato?,
     val harVedtakUnderBehandling: Boolean
 )
 

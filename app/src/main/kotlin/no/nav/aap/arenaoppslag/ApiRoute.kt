@@ -106,7 +106,8 @@ fun Route.historikk(
         val personId = personService.hentPersonIdentifikator(personidentifikator) ?: return@post call.respond(
             SakOgVedtakInfoResponse(
                 sisteSakOgVedtak = null,
-                harVedtakUnderBehandling = false
+                harVedtakUnderBehandling = false,
+                sisteOrdinæreAapVedtak = null,
             )
         )
 
