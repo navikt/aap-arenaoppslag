@@ -97,11 +97,13 @@ class HistorikkService(
 
     fun hentSakOgVedtakInfo(personId: ArenaPersonId, dato: LocalDate): SakOgVedtakInfoResponse {
         val sisteSakDetaljer = utledSisteSakOgVedtak(personId)
+        val sisteOrdinæreVedtak = vedtakService.hentSisteOrdinæreAapVedtak(personId, dato)
 
         val harVedtakUnderBehandling = vedtakService.harVedtakUnderBehandling(personId, dato)
         return SakOgVedtakInfoResponse(
             sisteSakOgVedtak = sisteSakDetaljer,
-            harVedtakUnderBehandling = harVedtakUnderBehandling
+            harVedtakUnderBehandling = harVedtakUnderBehandling,
+            sisteOrdinæreAapVedtak = sisteOrdinæreVedtak?.toKontrakt()
         )
     }
 

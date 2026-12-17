@@ -29,6 +29,20 @@ class VedtakRepository(private val dataSource: DataSource) {
         }
     }
 
+    fun hentSisteOrdinæreAapVedtakInnen52Uker(
+        personId: ArenaPersonId,
+        tilDatoEtter: LocalDate,
+    ): ArenaVedtakMedMaxdato? {
+        return dataSource.connection.use { connection ->
+            connection.createParameterizedQuery(selectSisteOrdinæreAapVedtak).use { preparedStatement ->
+                preparedStatement.setInt(1, personId.id)
+                preparedStatement.setDate(2, Date.valueOf(tilDatoEtter))
+                val resultSet = preparedStatement.executeQuery()
+                if (resultSet.next()) mapperForArenaVedtakDetalj(resultSet) else null
+            }
+        }
+    }
+
     fun hentVedtakUnderBehandlingEndretSisteHalvår(personId: ArenaPersonId, dato: LocalDate): List<ArenaVedtak> {
         val datoMinus26Uker = dato.minusWeeks(26)
         return dataSource.connection.use { connection ->
@@ -158,6 +172,31 @@ class VedtakRepository(private val dataSource: DataSource) {
             FROM nyeste_vedtak nv
                 JOIN v_vedtak_maxdato vmd ON vmd.vedtak_id = nv.vedtak_id
             FETCH FIRST 1 ROW ONLY
+        """.trimIndent()
+
+        @Language("OracleSql")
+        private val selectSisteOrdinæreAapVedtak = """
+            WITH nyeste_vedtak AS (
+                SELECT v.sak_id, v.aar, v.vedtak_id, v.lopenrvedtak, v.lopenrsak, v.aktfasekode, v.vedtaktypekode,
+                       v.fra_dato, v.til_dato, v.vedtakstatuskode, v.rettighetkode, v.utfallkode,
+                       ROW_NUMBER() OVER (PARTITION BY v.person_id ORDER BY v.til_dato DESC NULLS FIRST, v.vedtak_id DESC) AS rn
+                FROM vedtak v
+                WHERE v.person_id = ?
+                    AND v.rettighetkode = 'AAP'
+                    AND v.utfallkode = 'JA'
+                    AND v.aktfasekode IN ('AU', 'UA')
+                    AND v.vedtakstatuskode IN ('IVERK', 'AVSLU')
+                    AND v.vedtaktypekode IN ('O', 'E', 'G')
+                    -- til-dato skal finnes for alle AU/UA-vedtak
+                    AND v.til_dato > ?
+                    AND v.til_dato >= v.fra_dato
+            )
+            SELECT nv.sak_id, nv.aar, nv.vedtak_id, nv.lopenrvedtak, nv.lopenrsak, nv.aktfasekode, nv.vedtaktypekode,
+                   nv.fra_dato, nv.til_dato, nv.vedtakstatuskode, nv.rettighetkode, nv.utfallkode,
+                   vmd.max_dato, vmd.max_unntak_dato
+            FROM nyeste_vedtak nv
+                LEFT JOIN v_vedtak_maxdato vmd ON vmd.vedtak_id = nv.vedtak_id
+            WHERE nv.rn = 1
         """.trimIndent()
 
 

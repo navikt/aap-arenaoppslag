@@ -164,4 +164,26 @@ class HistorikkApiTest : H2TestBase("flyway/minimumtest", "flyway/eksisterer", "
         }
     }
 
+    @Test
+    fun `sak og vedtak-info inkluderer ordinære vedtak etter søknadsdato eller innen 52 uker før søknadsdato`() {
+        withTestServer(h2) { gateway ->
+            // testperson 00000022001 har et ordinært vedtak til og med 31. januar 2026
+            val person = "00000022001"
+            val førVedtaketStartet = gateway.hentSakOgVedtakInfo(
+                SakOgVedtakInfoRequest(person, LocalDate.of(2025, 1, 31))
+            )
+            val innenfor52Uker = gateway.hentSakOgVedtakInfo(
+                SakOgVedtakInfoRequest(person, LocalDate.of(2026, 12, 1))
+            )
+            val etter52Uker = gateway.hentSakOgVedtakInfo(
+                SakOgVedtakInfoRequest(person, LocalDate.of(2027, 2, 1))
+            )
+
+            assertThat(førVedtaketStartet.sisteOrdinæreAapVedtak?.vedtakId).isEqualTo(2200101)
+            assertThat(innenfor52Uker.sisteOrdinæreAapVedtak?.vedtakId).isEqualTo(2200101)
+            assertThat(etter52Uker.sisteOrdinæreAapVedtak).isNull()
+            assertThat(etter52Uker.sisteSakOgVedtak?.sisteVedtak?.vedtakId).isEqualTo(2200101)
+        }
+    }
+
 }
