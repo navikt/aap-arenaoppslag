@@ -97,42 +97,36 @@ class VedtakRepositoryTest : H2TestBase("flyway/minimumtest", "flyway/vedtakrepo
     }
 
     @Test
-    fun `finner siste UA-AU-vedtak på angitt sak`() {
+    fun `henter maksdatoene for det siste kvotebrukende vedtaket innenfor 52-ukersgrensen`() {
         val repo = VedtakRepository(h2)
         // Brukeren har et UA-vedtak til juni 2025, og deretter et FA-vedtak på en ny sak.
         val personId = ArenaPersonId(1207)
-        val sakId = SakId(12007)
         val vedtak = requireNotNull(
-            repo.hentSisteKvotebrukendeAapVedtakInnen52Uker(personId, sakId, LocalDate.of(2025, 6, 29))
+            repo.hentSisteKvotebrukendeAapVedtakInnen52Uker(personId, LocalDate.of(2025, 6, 29))
         )
 
-        // Oppslag på den gamle saken skal finne UA-vedtaket selv om det finnes et nyere FA-vedtak.
+        // UA-vedtaket teller på kvoten selv om det startet flere år før grensen.
         assertThat(vedtak.vedtakId).isEqualTo(12072)
         assertThat(vedtak.sakId).isEqualTo(12007)
         assertThat(vedtak.fraOgMed).isEqualTo(LocalDate.of(2020, 4, 1))
         assertThat(vedtak.maxdatoOrdinaer).isEqualTo(LocalDate.of(2025, 10, 31))
         assertThat(vedtak.maxdatoUnntak).isEqualTo(LocalDate.of(2026, 1, 31))
-        assertThat(repo.hentSisteKvotebrukendeAapVedtakInnen52Uker(personId, sakId, LocalDate.of(2025, 6, 30)))
+        assertThat(repo.hentSisteKvotebrukendeAapVedtakInnen52Uker(personId, LocalDate.of(2025, 6, 30)))
             .isNull()
     }
 
     @Test
-    fun `finner bare AU-UA-vedtak for gitt sak selv om bruker har eldre saker med vedtak`() {
+    fun `finner UA-vedtak på eldre sak når det nyeste vedtaket er FA på en annen sak`() {
         val repo = VedtakRepository(h2)
         // Det nyeste vedtaket er et FA-vedtak på den nye saken.
         val personId = ArenaPersonId(1207)
         val sisteVedtak = requireNotNull(repo.hentSisteLøpendeVedtakDetalj(personId))
 
         assertThat(sisteVedtak.sakId).isEqualTo(12008)
-        // UA-vedtaket på den gamle saken er innenfor 52-ukersgrensen, men skal ikke gi treff på den nye saken.
-        assertThat(
-            repo.hentSisteKvotebrukendeAapVedtakInnen52Uker(
-                personId,
-                sisteVedtak.sakId(),
-                LocalDate.of(2025, 6, 29)
-            )
-        )
-            .isNull()
+        // Det gyldige UA-vedtaket på den gamle saken teller fortsatt på kvoten.
+        val kvotebrukendeVedtak = repo.hentSisteKvotebrukendeAapVedtakInnen52Uker(personId, LocalDate.of(2025, 6, 29))
+        assertThat(kvotebrukendeVedtak?.vedtakId).isEqualTo(12072)
+        assertThat(kvotebrukendeVedtak?.sakId).isEqualTo(12007)
     }
 
     @Test
@@ -144,7 +138,6 @@ class VedtakRepositoryTest : H2TestBase("flyway/minimumtest", "flyway/vedtakrepo
         assertThat(
             repo.hentSisteKvotebrukendeAapVedtakInnen52Uker(
                 personId,
-                SakId(12007),
                 søknadMottattDato.minusWeeks(52)
             )
         )

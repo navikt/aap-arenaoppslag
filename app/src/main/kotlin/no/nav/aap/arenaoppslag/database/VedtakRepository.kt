@@ -31,14 +31,12 @@ class VedtakRepository(private val dataSource: DataSource) {
 
     fun hentSisteKvotebrukendeAapVedtakInnen52Uker(
         personId: ArenaPersonId,
-        sakId: SakId,
         tilDatoEtter: LocalDate,
     ): ArenaVedtakMedMaxdato? {
         return dataSource.connection.use { connection ->
-            connection.createParameterizedQuery(selectSisteKvotebrukendeAapVedtakForSak).use { preparedStatement ->
+            connection.createParameterizedQuery(selectSisteKvotebrukendeAapVedtak).use { preparedStatement ->
                 preparedStatement.setInt(1, personId.id)
-                preparedStatement.setInt(2, sakId.id)
-                preparedStatement.setDate(3, Date.valueOf(tilDatoEtter))
+                preparedStatement.setDate(2, Date.valueOf(tilDatoEtter))
                 val resultSet = preparedStatement.executeQuery()
                 if (resultSet.next()) mapperForArenaVedtakDetalj(resultSet) else null
             }
@@ -178,14 +176,13 @@ class VedtakRepository(private val dataSource: DataSource) {
 
         @Language("OracleSql")
         // Bare vedtak med aktivitetsfase UA og AU teller på kvote
-        private val selectSisteKvotebrukendeAapVedtakForSak = """
+        private val selectSisteKvotebrukendeAapVedtak = """
             WITH nyeste_vedtak AS (
                 SELECT v.sak_id, v.aar, v.vedtak_id, v.lopenrvedtak, v.lopenrsak, v.aktfasekode, v.vedtaktypekode,
                        v.fra_dato, v.til_dato, v.vedtakstatuskode, v.rettighetkode, v.utfallkode,
                        ROW_NUMBER() OVER (PARTITION BY v.person_id ORDER BY v.til_dato DESC NULLS FIRST, v.vedtak_id DESC) AS rn
                 FROM vedtak v
                 WHERE v.person_id = ?
-                    AND v.sak_id = ?
                     AND v.rettighetkode = 'AAP'
                     AND v.utfallkode = 'JA'
                     AND v.aktfasekode IN ('AU', 'UA')

@@ -4,7 +4,6 @@ import no.nav.aap.arenaoppslag.database.VedtakRepository
 import no.nav.aap.arenaoppslag.database.VedtakfaktaRepository
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakMedMaxdato
 import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
-import no.nav.aap.arenaoppslag.modeller.SakId
 import java.time.LocalDate
 
 class VedtakService(
@@ -28,14 +27,12 @@ class VedtakService(
         )
     }
 
-    fun hentSisteKvotebrukendeAapVedtakPåSak(
+    fun hentSisteKvotebrukendeAapVedtak(
         personId: ArenaPersonId,
         søknadMottattDato: LocalDate,
-        sakId: SakId,
     ): ArenaVedtakMedMaxdato? =
         vedtakRepository.hentSisteKvotebrukendeAapVedtakInnen52Uker(
             personId = personId,
-            sakId = sakId,
             tilDatoEtter = søknadMottattDato.minusWeeks(UKER_FOR_ORDINÆR_AAP),
         )
 
