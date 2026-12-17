@@ -97,31 +97,57 @@ class VedtakRepositoryTest : H2TestBase("flyway/minimumtest", "flyway/vedtakrepo
     }
 
     @Test
-    fun `finner siste ordinære AAP-vedtak selv med nyere FA og ugyldiggjort UA på en annen sak`() {
+    fun `finner siste UA-AU-vedtak på angitt sak`() {
         val repo = VedtakRepository(h2)
-        // Bruker har UA-vedtak til juni 2025, og så et løpende FA-vedtak.
+        // Brukeren har et UA-vedtak til juni 2025, og deretter et FA-vedtak på en ny sak.
         val personId = ArenaPersonId(1207)
+        val sakId = SakId(12007)
         val vedtak = requireNotNull(
-            repo.hentSisteOrdinæreAapVedtakInnen52Uker(personId, LocalDate.of(2025, 6, 29))
+            repo.hentSisteKvotebrukendeAapVedtakInnen52Uker(personId, sakId, LocalDate.of(2025, 6, 29))
         )
 
-        // Skal plukke ut UA-vedtaket selv om det finnes et FA-vedtak
+        // Oppslag på den gamle saken skal finne UA-vedtaket selv om det finnes et nyere FA-vedtak.
         assertThat(vedtak.vedtakId).isEqualTo(12072)
         assertThat(vedtak.sakId).isEqualTo(12007)
         assertThat(vedtak.fraOgMed).isEqualTo(LocalDate.of(2020, 4, 1))
         assertThat(vedtak.maxdatoOrdinaer).isEqualTo(LocalDate.of(2025, 10, 31))
         assertThat(vedtak.maxdatoUnntak).isEqualTo(LocalDate.of(2026, 1, 31))
-        assertThat(repo.hentSisteOrdinæreAapVedtakInnen52Uker(personId, LocalDate.of(2025, 6, 30)))
+        assertThat(repo.hentSisteKvotebrukendeAapVedtakInnen52Uker(personId, sakId, LocalDate.of(2025, 6, 30)))
             .isNull()
     }
 
     @Test
-    fun `finner ikke ordinært AAP-vedtak som sluttet for mer enn 52 uker siden`() {
+    fun `finner bare AU-UA-vedtak for gitt sak selv om bruker har eldre saker med vedtak`() {
+        val repo = VedtakRepository(h2)
+        // Det nyeste vedtaket er et FA-vedtak på den nye saken.
+        val personId = ArenaPersonId(1207)
+        val sisteVedtak = requireNotNull(repo.hentSisteLøpendeVedtakDetalj(personId))
+
+        assertThat(sisteVedtak.sakId).isEqualTo(12008)
+        // UA-vedtaket på den gamle saken er innenfor 52-ukersgrensen, men skal ikke gi treff på den nye saken.
+        assertThat(
+            repo.hentSisteKvotebrukendeAapVedtakInnen52Uker(
+                personId,
+                sisteVedtak.sakId(),
+                LocalDate.of(2025, 6, 29)
+            )
+        )
+            .isNull()
+    }
+
+    @Test
+    fun `finner ikke AU-UA-vedtak som sluttet for mer enn 52 uker siden`() {
         val repo = VedtakRepository(h2)
         val personId = ArenaPersonId(1207)
         val søknadMottattDato = LocalDate.of(2026, 6, 30)
 
-        assertThat(repo.hentSisteOrdinæreAapVedtakInnen52Uker(personId, søknadMottattDato.minusWeeks(52)))
+        assertThat(
+            repo.hentSisteKvotebrukendeAapVedtakInnen52Uker(
+                personId,
+                SakId(12007),
+                søknadMottattDato.minusWeeks(52)
+            )
+        )
             .isNull()
     }
 

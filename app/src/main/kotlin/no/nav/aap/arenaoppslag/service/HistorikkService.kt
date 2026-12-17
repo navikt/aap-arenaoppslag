@@ -17,6 +17,7 @@ import no.nav.aap.arenaoppslag.kontrakt.apiv1.TelleverkForPerson
 import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakMedDetaljer
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakMedMaxdato
+import no.nav.aap.arenaoppslag.modeller.SakId
 import org.slf4j.LoggerFactory
 import java.time.LocalDate
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtak as ArenaVedtakModell
@@ -97,13 +98,15 @@ class HistorikkService(
 
     fun hentSakOgVedtakInfo(personId: ArenaPersonId, dato: LocalDate): SakOgVedtakInfoResponse {
         val sisteSakDetaljer = utledSisteSakOgVedtak(personId)
-        val sisteOrdinæreVedtak = vedtakService.hentSisteOrdinæreAapVedtak(personId, dato)
+        val sisteKvotebrukendeVedtak = sisteSakDetaljer?.let {
+            vedtakService.hentSisteKvotebrukendeAapVedtakPåSak(personId, dato, SakId(it.sakId))
+        }
 
         val harVedtakUnderBehandling = vedtakService.harVedtakUnderBehandling(personId, dato)
         return SakOgVedtakInfoResponse(
             sisteSakOgVedtak = sisteSakDetaljer,
             harVedtakUnderBehandling = harVedtakUnderBehandling,
-            sisteOrdinæreAapVedtak = sisteOrdinæreVedtak?.toKontrakt()
+            sisteKvotebrukendeVedtak = sisteKvotebrukendeVedtak?.toKontrakt()
         )
     }
 

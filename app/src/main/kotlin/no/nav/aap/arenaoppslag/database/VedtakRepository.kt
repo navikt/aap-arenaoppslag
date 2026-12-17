@@ -29,14 +29,16 @@ class VedtakRepository(private val dataSource: DataSource) {
         }
     }
 
-    fun hentSisteOrdinæreAapVedtakInnen52Uker(
+    fun hentSisteKvotebrukendeAapVedtakInnen52Uker(
         personId: ArenaPersonId,
+        sakId: SakId,
         tilDatoEtter: LocalDate,
     ): ArenaVedtakMedMaxdato? {
         return dataSource.connection.use { connection ->
-            connection.createParameterizedQuery(selectSisteOrdinæreAapVedtak).use { preparedStatement ->
+            connection.createParameterizedQuery(selectSisteKvotebrukendeAapVedtakForSak).use { preparedStatement ->
                 preparedStatement.setInt(1, personId.id)
-                preparedStatement.setDate(2, Date.valueOf(tilDatoEtter))
+                preparedStatement.setInt(2, sakId.id)
+                preparedStatement.setDate(3, Date.valueOf(tilDatoEtter))
                 val resultSet = preparedStatement.executeQuery()
                 if (resultSet.next()) mapperForArenaVedtakDetalj(resultSet) else null
             }
@@ -175,13 +177,15 @@ class VedtakRepository(private val dataSource: DataSource) {
         """.trimIndent()
 
         @Language("OracleSql")
-        private val selectSisteOrdinæreAapVedtak = """
+        // Bare vedtak med aktivitetsfase UA og AU teller på kvote
+        private val selectSisteKvotebrukendeAapVedtakForSak = """
             WITH nyeste_vedtak AS (
                 SELECT v.sak_id, v.aar, v.vedtak_id, v.lopenrvedtak, v.lopenrsak, v.aktfasekode, v.vedtaktypekode,
                        v.fra_dato, v.til_dato, v.vedtakstatuskode, v.rettighetkode, v.utfallkode,
                        ROW_NUMBER() OVER (PARTITION BY v.person_id ORDER BY v.til_dato DESC NULLS FIRST, v.vedtak_id DESC) AS rn
                 FROM vedtak v
                 WHERE v.person_id = ?
+                    AND v.sak_id = ?
                     AND v.rettighetkode = 'AAP'
                     AND v.utfallkode = 'JA'
                     AND v.aktfasekode IN ('AU', 'UA')
@@ -195,7 +199,7 @@ class VedtakRepository(private val dataSource: DataSource) {
                    nv.fra_dato, nv.til_dato, nv.vedtakstatuskode, nv.rettighetkode, nv.utfallkode,
                    vmd.max_dato, vmd.max_unntak_dato
             FROM nyeste_vedtak nv
-                LEFT JOIN v_vedtak_maxdato vmd ON vmd.vedtak_id = nv.vedtak_id
+                JOIN v_vedtak_maxdato vmd ON vmd.vedtak_id = nv.vedtak_id
             WHERE nv.rn = 1
         """.trimIndent()
 

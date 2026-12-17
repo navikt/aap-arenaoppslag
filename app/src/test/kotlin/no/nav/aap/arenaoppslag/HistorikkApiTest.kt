@@ -179,9 +179,9 @@ class HistorikkApiTest : H2TestBase("flyway/minimumtest", "flyway/eksisterer", "
                 SakOgVedtakInfoRequest(person, LocalDate.of(2027, 2, 1))
             )
 
-            assertThat(førVedtaketStartet.sisteOrdinæreAapVedtak?.vedtakId).isEqualTo(2200101)
-            assertThat(innenfor52Uker.sisteOrdinæreAapVedtak?.vedtakId).isEqualTo(2200101)
-            assertThat(etter52Uker.sisteOrdinæreAapVedtak).isNull()
+            assertThat(førVedtaketStartet.sisteKvotebrukendeVedtak?.vedtakId).isEqualTo(2200101)
+            assertThat(innenfor52Uker.sisteKvotebrukendeVedtak?.vedtakId).isEqualTo(2200101)
+            assertThat(etter52Uker.sisteKvotebrukendeVedtak).isNull()
             assertThat(etter52Uker.sisteSakOgVedtak?.sisteVedtak?.vedtakId).isEqualTo(2200101)
         }
     }
