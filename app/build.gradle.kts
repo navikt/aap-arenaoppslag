@@ -3,7 +3,7 @@ import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 plugins {
     id("aap.conventions")
     alias(libs.plugins.shadow)
-    alias(libs.plugins.ktor)
+    alias(kelvinLibs.plugins.ktor)
     id("dev.detekt")
     application
 }
@@ -27,7 +27,7 @@ dependencies {
     implementation(platform(libs.netty.bom))
     implementation(platform(libs.jackson.bom))
     // Overstyr versjoner logstash setter, for å få sikkerhetsfikser
-    implementation(platform(libs.jackson3.bom))
+    implementation(platform(kelvinLibs.jackson3.bom))
 
     implementation(project(":kontrakt"))
     implementation(libs.konfig)
@@ -35,42 +35,40 @@ dependencies {
     implementation(libs.kelvin.infrastructure)
     implementation(libs.tilgang.api.kontrakt)
 
-    implementation(libs.ktor.server.auth)
-    implementation(libs.ktor.server.auth.jwt)
-    implementation(libs.ktor.server.auth.jvm)
-    implementation(libs.ktor.server.core.jvm)
-    implementation(libs.ktor.server.core)
-    implementation(libs.ktor.server.netty)
-    implementation(libs.ktor.server.metrics.micrometer)
-    implementation(libs.ktor.server.status.pages)
-    implementation(libs.ktor.server.content.negotiation)
-    implementation(libs.ktor.server.call.logging)
-    implementation(libs.ktor.server.call.logging.jvm)
-    implementation(libs.ktor.server.call.id)
+    implementation(kelvinLibs.ktor.server.auth)
+    implementation(kelvinLibs.ktor.server.auth.jwt)
+    implementation(kelvinLibs.ktor.server.core)
+    implementation(kelvinLibs.ktor.server.netty)
+    implementation(kelvinLibs.ktor.server.metrics.micrometer)
+    implementation(kelvinLibs.ktor.server.status.pages)
+    implementation(kelvinLibs.ktor.server.content.negotiation)
+    implementation(kelvinLibs.ktor.server.call.logging)
+    implementation(kelvinLibs.ktor.server.call.id)
 
-    implementation(libs.ktor.client.cio)
-    implementation(libs.ktor.client.content.negotiation)
+    implementation(kelvinLibs.ktor.client.cio)
+    implementation(kelvinLibs.ktor.client.content.negotiation)
 
-    implementation(libs.ktor.serialization.jackson)
-    implementation(libs.jackson.datatype.jsr310)
+    implementation(kelvinLibs.ktor.serialization.jackson)
+    implementation(kelvinLibs.jackson.datatype.jsr310)
 
-    implementation(libs.micrometer.registry.prometheus)
-    implementation(libs.logback.classic)
-    runtimeOnly(libs.logstash.logback.encoder)
+    implementation(kelvinLibs.micrometer.prometheus)
+    implementation(kelvinLibs.logback.classic)
+    runtimeOnly(kelvinLibs.logstash.logback.encoder)
 
-    implementation(libs.caffeine)
+    implementation(kelvinLibs.caffeine)
 
     implementation(libs.oracle.ojdbc11)
-    implementation(libs.hikaricp)
+    implementation(kelvinLibs.hikaricp)
 
     testImplementation(kotlin("test"))
-    testImplementation(libs.ktor.server.test.host)
-    testImplementation(libs.ktor.client.mock)
-    testImplementation(libs.nimbus.jose.jwt)
-    testImplementation(libs.flyway.core)
-    testImplementation(libs.assertj.core)
+    testImplementation(kelvinLibs.ktor.server.test.host)
+    testImplementation(kelvinLibs.ktor.client.mock)
+    testImplementation(kelvinLibs.nimbus.jose.jwt)
+    // Bruk Kelvin-versjonen uten å trekke inn PostgreSQL-støtte i H2-testene.
+    testImplementation(kelvinLibs.flyway.postgresql.map { "org.flywaydb:flyway-core:${it.version}" })
+    testImplementation(kelvinLibs.assertj.core)
     testImplementation(libs.h2)
-    testImplementation(libs.mockk)
+    testImplementation(kelvinLibs.mockk)
 }
 
 tasks {
