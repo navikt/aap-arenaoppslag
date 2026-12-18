@@ -23,6 +23,7 @@ import no.nav.aap.arenaoppslag.kontrakt.apiv1.SignifikantHistorikkRequest
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.SignifikantHistorikkResponse
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.SisteUtbetalingerRequest
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.SisteUtbetalingerResponse
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.UnntaksvurderingskandidaterResponse
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.VedtakForPersonRequest
 import no.nav.aap.arenaoppslag.kontrakt.intern.TellerRequest
 import no.nav.aap.arenaoppslag.modeller.MeldekortStartukeRequest
@@ -35,6 +36,7 @@ import no.nav.aap.arenaoppslag.service.PersonService
 import no.nav.aap.arenaoppslag.service.PosteringService
 import no.nav.aap.arenaoppslag.service.SakService
 import no.nav.aap.arenaoppslag.service.TelleverkService
+import no.nav.aap.arenaoppslag.service.UnntaksvurderingskandidatService
 import no.nav.aap.arenaoppslag.service.VedtakService
 import java.time.LocalDate
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.SakerRequest as SakerRequestV1
@@ -327,5 +329,15 @@ fun Route.utbetalinger(posteringService: PosteringService, personService: Person
 
         // returnerer tom liste dersom personen ikke har AAP-utbetalinger i Arena
         call.respond(HttpStatusCode.OK, SisteUtbetalingerResponse(utbetaling))
+    }
+}
+
+fun Route.unntaksvurderingskandidater(unntaksvurderingskandidatService: UnntaksvurderingskandidatService) {
+    get("/unntaksvurderingskandidater") {
+        logger.info("Henter kandidater for vurdering av unntak etter § 11-12")
+        val kandidater = unntaksvurderingskandidatService.hentKandidater()
+        logger.info("Fant {} kandidater for vurdering av unntak", kandidater.size)
+
+        call.respond(HttpStatusCode.OK, UnntaksvurderingskandidaterResponse(kandidater.map { it.tilKontrakt() }))
     }
 }

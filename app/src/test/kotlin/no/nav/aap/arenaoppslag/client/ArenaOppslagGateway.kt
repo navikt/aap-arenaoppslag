@@ -36,6 +36,7 @@ import no.nav.aap.arenaoppslag.kontrakt.apiv1.SignifikantHistorikkRequest
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.SignifikantHistorikkResponse
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.SisteUtbetalingerRequest
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.SisteUtbetalingerResponse
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.UnntaksvurderingskandidaterResponse
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.VedtakForPersonRequest
 import no.nav.aap.arenaoppslag.kontrakt.intern.InternVedtakRequest
 import no.nav.aap.arenaoppslag.kontrakt.intern.ManuellFordelingsgrunnlagRequest
@@ -264,6 +265,9 @@ class ArenaOppslagGateway(private val tokenProvider: AzureTokenGen, private val 
 
     suspend fun hentVedtaksperiodeStatus(saksnummer: String): HttpStatusCode =
         hentStatus("/api/migrering/$saksnummer/vedtaksperiode")
+
+    suspend fun hentUnntaksvurderingskandidater(): UnntaksvurderingskandidaterResponse =
+        gjørArenaOppslagGet<UnntaksvurderingskandidaterResponse>("/api/v1/unntaksvurderingskandidater").getOrThrow()
 
     private suspend fun hentStatus(endepunkt: String): HttpStatusCode {
         val token = tokenProvider.generate()

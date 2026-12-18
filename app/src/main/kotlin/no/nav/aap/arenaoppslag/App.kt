@@ -35,6 +35,7 @@ import no.nav.aap.arenaoppslag.service.SakService
 import no.nav.aap.arenaoppslag.service.SaksopplysningService
 import no.nav.aap.arenaoppslag.service.TelleverkService
 import no.nav.aap.arenaoppslag.service.TilkjentYtelserService
+import no.nav.aap.arenaoppslag.service.UnntaksvurderingskandidatService
 import no.nav.aap.arenaoppslag.service.VedtakService
 import no.nav.aap.arenaoppslag.service.VedtakfaktaService
 import no.nav.aap.arenaoppslag.tilgang.TilgangGateway
@@ -43,7 +44,9 @@ import no.nav.aap.arenaoppslag.tilgang.TilgangkontrollService
 import no.nav.aap.komponenter.server.auth.IdentityProvider
 import no.nav.aap.komponenter.server.authentication
 import org.slf4j.LoggerFactory
+import java.time.Clock
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.*
 import javax.sql.DataSource
 
@@ -263,6 +266,15 @@ private fun skapMeldekortService(datasource: DataSource): MeldekortService {
     return MeldekortService(meldekortRepository)
 }
 
+private fun skapUnntaksvurderingskandidatService(datasource: DataSource): UnntaksvurderingskandidatService =
+    UnntaksvurderingskandidatService(
+        UnntaksvurderingskandidatRepository(datasource),
+        VedtakRepository(datasource),
+        VedtakfaktaRepository(datasource),
+        datasource.tilDbDispatcher(),
+        Clock.system(ZoneId.of("Europe/Oslo")),
+    )
+
 private fun skapTilgangkontrollService(datasource: DataSource, pdlGateway: IPdlGateway, tilgangGateway: TilgangGateway): TilgangkontrollService {
     val tilgangkontrollService = TilgangkontrollService(
         tilgangGateway = tilgangGateway,
@@ -289,6 +301,7 @@ private fun Application.routes(
     val manuellFordelingsgrunnlagService = skapManuellFordelingsgrunnlagService(datasource, telleverkService)
     val migreringService = skapMigreringService(datasource, telleverkService)
     val meldekortService = skapMeldekortService(datasource)
+    val unntaksvurderingskandidatService = skapUnntaksvurderingskandidatService(datasource)
     val tilgangGateway = TilgangGatewayImpl()
     val tilgangskontrollService = skapTilgangkontrollService(datasource, pdlGateway, tilgangGateway)
 
@@ -317,6 +330,7 @@ private fun Application.routes(
                 vedtakForPerson(sakOgVedtakService, personService)
                 lopendeVedtak(vedtakService, personService)
                 sak(sakOgVedtakService)
+                unntaksvurderingskandidater(unntaksvurderingskandidatService)
             }
             route("/api/intern") {
                 // Visningsklienten bruker disse endepunktene, og de er ikke ment for andre.
