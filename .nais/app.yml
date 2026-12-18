@@ -13,9 +13,6 @@ spec:
     application:
       enabled: true
       allowAllUsers: true
-      claims:
-        extra:
-          - "NAVident"
   resources:
     limits:
       memory: 1024Mi
