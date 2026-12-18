@@ -27,8 +27,11 @@ class VedtakService(
         )
     }
 
-    fun hentSisteOrdinæreAapVedtak(personId: ArenaPersonId, søknadMottattDato: LocalDate): ArenaVedtakMedMaxdato? =
-        vedtakRepository.hentSisteOrdinæreAapVedtakInnen52Uker(
+    fun hentSisteKvotebrukendeAapVedtak(
+        personId: ArenaPersonId,
+        søknadMottattDato: LocalDate,
+    ): ArenaVedtakMedMaxdato? =
+        vedtakRepository.hentSisteKvotebrukendeAapVedtakInnen52Uker(
             personId = personId,
             tilDatoEtter = søknadMottattDato.minusWeeks(UKER_FOR_ORDINÆR_AAP),
         )

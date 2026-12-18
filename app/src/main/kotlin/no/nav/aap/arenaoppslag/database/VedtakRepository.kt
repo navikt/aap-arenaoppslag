@@ -29,12 +29,12 @@ class VedtakRepository(private val dataSource: DataSource) {
         }
     }
 
-    fun hentSisteOrdinæreAapVedtakInnen52Uker(
+    fun hentSisteKvotebrukendeAapVedtakInnen52Uker(
         personId: ArenaPersonId,
         tilDatoEtter: LocalDate,
     ): ArenaVedtakMedMaxdato? {
         return dataSource.connection.use { connection ->
-            connection.createParameterizedQuery(selectSisteOrdinæreAapVedtak).use { preparedStatement ->
+            connection.createParameterizedQuery(selectSisteKvotebrukendeAapVedtak).use { preparedStatement ->
                 preparedStatement.setInt(1, personId.id)
                 preparedStatement.setDate(2, Date.valueOf(tilDatoEtter))
                 val resultSet = preparedStatement.executeQuery()
@@ -175,7 +175,8 @@ class VedtakRepository(private val dataSource: DataSource) {
         """.trimIndent()
 
         @Language("OracleSql")
-        private val selectSisteOrdinæreAapVedtak = """
+        // Bare vedtak med aktivitetsfase UA og AU teller på kvote
+        private val selectSisteKvotebrukendeAapVedtak = """
             WITH nyeste_vedtak AS (
                 SELECT v.sak_id, v.aar, v.vedtak_id, v.lopenrvedtak, v.lopenrsak, v.aktfasekode, v.vedtaktypekode,
                        v.fra_dato, v.til_dato, v.vedtakstatuskode, v.rettighetkode, v.utfallkode,
@@ -195,7 +196,7 @@ class VedtakRepository(private val dataSource: DataSource) {
                    nv.fra_dato, nv.til_dato, nv.vedtakstatuskode, nv.rettighetkode, nv.utfallkode,
                    vmd.max_dato, vmd.max_unntak_dato
             FROM nyeste_vedtak nv
-                LEFT JOIN v_vedtak_maxdato vmd ON vmd.vedtak_id = nv.vedtak_id
+                JOIN v_vedtak_maxdato vmd ON vmd.vedtak_id = nv.vedtak_id
             WHERE nv.rn = 1
         """.trimIndent()
 

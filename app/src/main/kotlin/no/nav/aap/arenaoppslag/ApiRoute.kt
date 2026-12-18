@@ -107,7 +107,7 @@ fun Route.historikk(
             SakOgVedtakInfoResponse(
                 sisteSakOgVedtak = null,
                 harVedtakUnderBehandling = false,
-                sisteOrdinæreAapVedtak = null,
+                sisteKvotebrukendeVedtak = null,
             )
         )
 

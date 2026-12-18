@@ -110,4 +110,6 @@ values (12072, 12007, 'AVSLU', 'E', 'JA', 'AAP', 1207, DATE '2020-04-01', DATE '
         '4402', 1208, 2025, 2, 'FA', DATE '2025-07-01');
 
 insert into V_VEDTAK_MAXDATO (VEDTAK_ID, MAX_DATO, MAX_UNNTAK_DATO)
-values (12072, DATE '2025-10-31', DATE '2026-01-31');
+values (12072, DATE '2025-10-31', DATE '2026-01-31'),
+       (12081, null, null),
+       (12082, null, null);
