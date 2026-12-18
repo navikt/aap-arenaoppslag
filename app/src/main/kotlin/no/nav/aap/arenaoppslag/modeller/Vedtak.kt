@@ -1,5 +1,8 @@
 package no.nav.aap.arenaoppslag.modeller
 
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.MaksdatoSamordningResponse
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.SamordningSisteVedtak
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.SamordningVedtakStatus
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.VedtakMedMaksdato
 import no.nav.aap.arenaoppslag.kontrakt.intern.Status
 import java.time.LocalDate
@@ -121,6 +124,18 @@ data class ArenaVedtakMedMaxdato(
             maxdatoOrdinaer = maxdatoOrdinaer,
             maxdatoUnntak = maxdatoUnntak,
             maxdatoAap = maxdatoUnntak ?: maxdatoOrdinaer,
+        )
+
+    fun tilSamordningResponse(): MaksdatoSamordningResponse =
+        MaksdatoSamordningResponse(
+            SamordningSisteVedtak(
+                vedtakId = vedtakId,
+                saknummer = saksnummer().toString(),
+                maksdato = maxdatoUnntak ?: maxdatoOrdinaer,
+                status = SamordningVedtakStatus.fromArenaKode(toKontrakt()),
+                harForlengelseEtter11_12 = unntaksvilkaarInnvilget == true,
+                vedtakTil = tilDato,
+            )
         )
 
 }

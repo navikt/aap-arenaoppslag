@@ -1,9 +1,9 @@
 package no.nav.aap.arenaoppslag.database
 
 import no.nav.aap.arenaoppslag.kontrakt.intern.Status
+import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakRad
 import no.nav.aap.arenaoppslag.modeller.Periode
-import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
 import no.nav.aap.arenaoppslag.modeller.SakId
 import no.nav.aap.arenaoppslag.modeller.Saksnummer
 import no.nav.aap.arenaoppslag.modeller.VedtakStatus
@@ -14,6 +14,40 @@ import org.junit.jupiter.api.Test
 import java.time.LocalDate
 
 class VedtakRepositoryTest : H2TestBase("flyway/minimumtest", "flyway/vedtakrepository") {
+
+    @Test
+    fun `henter bare åpne AAP- og 11-5-vedtak uten utfall også når fra-dato mangler`() {
+        val vedtak = VedtakRepository(h2).hentVedtakUnderBehandlingEndretSisteHalvår(
+            ArenaPersonId(1291),
+            LocalDate.of(2025, 12, 1),
+        )
+
+        assertThat(vedtak.map { it.vedtakId }).containsExactlyInAnyOrder(12911, 12912)
+    }
+
+    @Test
+    fun `beholder vedtak med utfall JA og NEI men ikke AVBRUTT`() {
+        val vedtak = VedtakRepository(h2).hentVedtakUnderBehandlingEndretSisteHalvår(
+            ArenaPersonId(1204),
+            LocalDate.of(2025, 2, 1),
+        )
+
+        assertThat(vedtak.map { it.vedtakId }).containsExactlyInAnyOrder(12041, 12042)
+    }
+
+    @Test
+    fun `henter bare vedtak endret mindre enn 26 uker før oppslagsdatoen`() {
+        val repository = VedtakRepository(h2)
+        val personId = ArenaPersonId(1291)
+
+        assertThat(
+            repository.hentVedtakUnderBehandlingEndretSisteHalvår(personId, LocalDate.of(2025, 12, 1))
+                .map { it.vedtakId }).containsExactlyInAnyOrder(12911, 12912)
+        assertThat(repository.hentVedtakUnderBehandlingEndretSisteHalvår(personId, LocalDate.of(2025, 12, 2)))
+            .isEmpty()
+        assertThat(repository.hentVedtakUnderBehandlingEndretSisteHalvår(personId, LocalDate.of(2025, 12, 3)))
+            .isEmpty()
+    }
 
     @Test
     fun `hentSisteLøpendeVedtakDetalj mapper sakens løpenummer uavhengig av vedtakets`() {
@@ -46,6 +80,104 @@ class VedtakRepositoryTest : H2TestBase("flyway/minimumtest", "flyway/vedtakrepo
 
         assertThat(vedtak.vedtakId).isEqualTo(12031)
         assertThat(vedtak.aktivitetsfaseKode).isEqualTo("UVUP")
+    }
+
+    @Test
+    fun `hentSisteLøpendeVedtakDetalj finner ikke vedtak som ikke er iverksatt`() {
+        val sak = VedtakRepository(h2).hentSisteLøpendeVedtakDetalj(ArenaPersonId(1204))
+
+        assertThat(sak).isNull()
+    }
+
+    @Test
+    fun `hentSisteLøpendeVedtakDetalj finner ikke stansvedtak`() {
+        val sak = VedtakRepository(h2).hentSisteLøpendeVedtakDetalj(ArenaPersonId(1205))
+
+        assertThat(sak).isNull()
+    }
+
+    @Test
+    fun `henter maksdatoene for det siste kvotebrukende vedtaket innenfor 52-ukersgrensen`() {
+        val repo = VedtakRepository(h2)
+        // Brukeren har et UA-vedtak til juni 2025, og deretter et FA-vedtak på en ny sak.
+        val personId = ArenaPersonId(1207)
+        val vedtak = requireNotNull(
+            repo.hentSisteKvotebrukendeAapVedtakInnen52Uker(personId, LocalDate.of(2025, 6, 29))
+        )
+
+        // UA-vedtaket teller på kvoten selv om det startet flere år før grensen.
+        assertThat(vedtak.vedtakId).isEqualTo(12072)
+        assertThat(vedtak.sakId).isEqualTo(12007)
+        assertThat(vedtak.fraOgMed).isEqualTo(LocalDate.of(2020, 4, 1))
+        assertThat(vedtak.maxdatoOrdinaer).isEqualTo(LocalDate.of(2025, 10, 31))
+        assertThat(vedtak.maxdatoUnntak).isEqualTo(LocalDate.of(2026, 1, 31))
+        assertThat(repo.hentSisteKvotebrukendeAapVedtakInnen52Uker(personId, LocalDate.of(2025, 6, 30)))
+            .isNull()
+    }
+
+    @Test
+    fun `finner UA-vedtak på eldre sak når det nyeste vedtaket er FA på en annen sak`() {
+        val repo = VedtakRepository(h2)
+        // Det nyeste vedtaket er et FA-vedtak på den nye saken.
+        val personId = ArenaPersonId(1207)
+        val sisteVedtak = requireNotNull(repo.hentSisteLøpendeVedtakDetalj(personId))
+
+        assertThat(sisteVedtak.sakId).isEqualTo(12008)
+        // Det gyldige UA-vedtaket på den gamle saken teller fortsatt på kvoten.
+        val kvotebrukendeVedtak = repo.hentSisteKvotebrukendeAapVedtakInnen52Uker(personId, LocalDate.of(2025, 6, 29))
+        assertThat(kvotebrukendeVedtak?.vedtakId).isEqualTo(12072)
+        assertThat(kvotebrukendeVedtak?.sakId).isEqualTo(12007)
+    }
+
+    @Test
+    fun `finner ikke AU-UA-vedtak som sluttet for mer enn 52 uker siden`() {
+        val repo = VedtakRepository(h2)
+        val personId = ArenaPersonId(1207)
+        val søknadMottattDato = LocalDate.of(2026, 6, 30)
+
+        assertThat(
+            repo.hentSisteKvotebrukendeAapVedtakInnen52Uker(
+                personId,
+                søknadMottattDato.minusWeeks(52)
+            )
+        )
+            .isNull()
+    }
+
+    @Test
+    fun `hentGjeldendeAapVedtakForPersonPåDato gjelder fra og med fra-dato til og med til-dato`() {
+        val repo = VedtakRepository(h2)
+        val personId = ArenaPersonId(1201)
+
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(personId, LocalDate.of(2024, 12, 31))).isNull()
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(personId, LocalDate.of(2025, 1, 1))?.vedtakId)
+            .isEqualTo(12011)
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(personId, LocalDate.of(2026, 1, 1))?.vedtakId)
+            .isEqualTo(12011)
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(personId, LocalDate.of(2026, 1, 2))).isNull()
+    }
+
+    @Test
+    fun `hentGjeldendeAapVedtakForPersonPåDato lar ikke fremtidig forlengelse skjule gjeldende vedtak`() {
+        val repo = VedtakRepository(h2)
+        val personId = ArenaPersonId(1206)
+
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(personId, LocalDate.of(2025, 12, 10))?.vedtakId)
+            .isEqualTo(12061)
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(personId, LocalDate.of(2026, 1, 1))?.vedtakId)
+            .isEqualTo(12062)
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(personId, LocalDate.of(2999, 12, 31))?.vedtakId)
+            .isEqualTo(12062)
+    }
+
+    @Test
+    fun `hentGjeldendeAapVedtakForPersonPåDato utelater avslag, ikke iverksatte vedtak og stans`() {
+        val repo = VedtakRepository(h2)
+        val dato = LocalDate.of(2025, 6, 1)
+
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(ArenaPersonId(1202), dato)).isNull()
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(ArenaPersonId(1204), dato)).isNull()
+        assertThat(repo.hentGjeldendeAapVedtakForPersonPåDato(ArenaPersonId(1205), dato)).isNull()
     }
 
     @Test
@@ -178,4 +310,6 @@ class VedtakRepositoryTest : H2TestBase("flyway/minimumtest", "flyway/vedtakrepo
             tuple("IVERK", "O", "OOP", "JA"),
         )
     }
+
+
 }

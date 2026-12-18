@@ -10,11 +10,13 @@ import no.nav.aap.arenaoppslag.Metrics.registrerSignifikantVedtak
 import no.nav.aap.arenaoppslag.SakOgVedtakService
 import no.nav.aap.arenaoppslag.database.HistorikkRepository
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.HistorikkStatusDetaljResponse
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.SakOgVedtakInfoResponse
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.SignifikantHistorikkResponse
+import no.nav.aap.arenaoppslag.kontrakt.apiv1.SisteSakDetaljer
 import no.nav.aap.arenaoppslag.kontrakt.apiv1.TelleverkForPerson
+import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakMedDetaljer
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakMedMaxdato
-import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
 import org.slf4j.LoggerFactory
 import java.time.LocalDate
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtak as ArenaVedtakModell
@@ -74,30 +76,7 @@ class HistorikkService(
     }
 
     fun hentHistorikkStatusDetalj(personId: ArenaPersonId): HistorikkStatusDetaljResponse {
-        val sisteVedtakMedMaksdato = vedtakService.hentSisteLøpendeVedtakDetalj(personId)
-        val sisteSakMedVedtak = sisteVedtakMedMaksdato?.saksnummer()
-            ?.let { sakOgVedtakService.hentSakMedVedtak(it) }
-            ?.let { sak ->
-                sak.copy(
-                    vedtak = sak.vedtak.filter { vedtaket ->
-                        !vedtaket.erUgyldiggjort()
-                    }
-                )
-            }
-
-        val sisteSakDetaljer = if (sisteVedtakMedMaksdato != null && sisteSakMedVedtak != null) {
-            val (unntaksvilkaarInnvilget, unntaksvilkaarGjelderFra) = hent11_12StatusForSaken(
-                sisteVedtakMedMaksdato,
-                sisteSakMedVedtak.vedtak,
-                sisteVedtakMedMaksdato.sakId // samme sakId på alle vedtakene
-            )
-
-            sisteSakMedVedtak.tilSisteSakDetaljer(
-                sisteVedtak = sisteVedtakMedMaksdato,
-                unntaksvilkaarInnvilget = unntaksvilkaarInnvilget,
-                unntaksvilkaarGjelderFra = unntaksvilkaarGjelderFra,
-            )
-        } else null
+        val sisteSakDetaljer = utledSisteSakOgVedtak(personId)
 
         val kvote = telleverkService.hentTelleverkForPerson(personId)?.let {
             TelleverkForPerson(
@@ -112,8 +91,47 @@ class HistorikkService(
         return HistorikkStatusDetaljResponse(
             kvote,
             sisteSakDetaljer,
-            sistePosteringsDato
+            sistePosteringsDato,
         )
+    }
+
+    fun hentSakOgVedtakInfo(personId: ArenaPersonId, dato: LocalDate): SakOgVedtakInfoResponse {
+        val sisteSakDetaljer = utledSisteSakOgVedtak(personId)
+        val sisteKvotebrukendeVedtak = vedtakService.hentSisteKvotebrukendeAapVedtak(personId, dato)
+
+        val harVedtakUnderBehandling = vedtakService.harVedtakUnderBehandling(personId, dato)
+        return SakOgVedtakInfoResponse(
+            sisteSakOgVedtak = sisteSakDetaljer,
+            harVedtakUnderBehandling = harVedtakUnderBehandling,
+            sisteKvotebrukendeVedtak = sisteKvotebrukendeVedtak?.toKontrakt()
+        )
+    }
+
+    private fun utledSisteSakOgVedtak(personId: ArenaPersonId): SisteSakDetaljer? {
+        val sisteVedtakMedMaksdato = vedtakService.hentSisteLøpendeVedtakDetalj(personId)
+        val sisteSakMedVedtak = sisteVedtakMedMaksdato?.saksnummer()
+            ?.let { sakOgVedtakService.hentSakMedVedtak(it) }
+            ?.let { sak ->
+                sak.copy(
+                    vedtak = sak.vedtak.filter { vedtaket ->
+                        !vedtaket.erUgyldiggjort()
+                    }
+                )
+            }
+
+        return if (sisteVedtakMedMaksdato != null && sisteSakMedVedtak != null) {
+            val (unntaksvilkaarInnvilget, unntaksvilkaarGjelderFra) = hent11_12StatusForSaken(
+                sisteVedtakMedMaksdato,
+                sisteSakMedVedtak.vedtak,
+                sisteVedtakMedMaksdato.sakId // samme sakId på alle vedtakene
+            )
+
+            sisteSakMedVedtak.tilSisteSakDetaljer(
+                sisteVedtak = sisteVedtakMedMaksdato,
+                unntaksvilkaarInnvilget = unntaksvilkaarInnvilget,
+                unntaksvilkaarGjelderFra = unntaksvilkaarGjelderFra,
+            )
+        } else null
     }
 
     private fun hent11_12StatusForSaken(

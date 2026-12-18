@@ -11,6 +11,17 @@ public data class SignifikantHistorikkRequest(
     val virkningstidspunkt: LocalDate, // datoen søknaden ble mottatt, feks. per post
 )
 
+public data class SakOgVedtakInfoRequest(
+    val personidentifikator: String,
+    val søknadMottattDato: LocalDate
+)
+
+public data class SakOgVedtakInfoResponse(
+    val sisteSakOgVedtak: SisteSakDetaljer?,
+    val sisteKvotebrukendeVedtak: VedtakMedMaksdato?,
+    val harVedtakUnderBehandling: Boolean
+)
+
 public data class HarHistorikkResponse(
     val harHistorikk: Boolean,
 ) {

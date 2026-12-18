@@ -4,6 +4,7 @@ import no.nav.aap.arenaoppslag.database.VedtakRepository
 import no.nav.aap.arenaoppslag.database.VedtakfaktaRepository
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakMedMaxdato
 import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
+import java.time.LocalDate
 
 class VedtakService(
     private val vedtakRepository: VedtakRepository,
@@ -24,5 +25,25 @@ class VedtakService(
             unntaksvilkaarGjelderFra = korrigertUnntaksdato,
             unntaksvilkaarInnvilget = unntakInnvilget,
         )
+    }
+
+    fun hentSisteKvotebrukendeAapVedtak(
+        personId: ArenaPersonId,
+        søknadMottattDato: LocalDate,
+    ): ArenaVedtakMedMaxdato? =
+        vedtakRepository.hentSisteKvotebrukendeAapVedtakInnen52Uker(
+            personId = personId,
+            tilDatoEtter = søknadMottattDato.minusWeeks(UKER_FOR_ORDINÆR_AAP),
+        )
+
+    fun harLøpendeVedtak(personId: ArenaPersonId, dato: LocalDate): Boolean =
+        vedtakRepository.hentGjeldendeAapVedtakForPersonPåDato(personId, dato) != null
+
+    fun harVedtakUnderBehandling(personId: ArenaPersonId, dato: LocalDate): Boolean {
+        return vedtakRepository.hentVedtakUnderBehandlingEndretSisteHalvår(personId, dato).isNotEmpty()
+    }
+
+    private companion object {
+        const val UKER_FOR_ORDINÆR_AAP = 52L
     }
 }

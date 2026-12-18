@@ -5,6 +5,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import no.nav.aap.arenaoppslag.database.VedtakRepository
 import no.nav.aap.arenaoppslag.database.VedtakfaktaRepository
+import no.nav.aap.arenaoppslag.modeller.ArenaVedtak
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakMedMaxdato
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakfakta
 import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
@@ -75,5 +76,34 @@ class VedtakServiceTest {
         assertThat(service.hentSisteLøpendeVedtakDetalj(personId)).isNull()
 
         verify(exactly = 0) { vedtakfaktaRepository.hentForVedtakIder(any()) }
+    }
+
+    @Test
+    fun `harLøpendeVedtak er true når et vedtak gjelder på datoen`() {
+        val dato = LocalDate.of(2025, 6, 1)
+        every { vedtakRepository.hentGjeldendeAapVedtakForPersonPåDato(personId, dato) } returns ArenaVedtak(
+            vedtakId = 10,
+            sakId = "1",
+            statusKode = "IVERK",
+            vedtaktypeKode = "O",
+            fraOgMed = LocalDate.of(2025, 2, 1),
+            tilDato = null,
+            rettighetkode = "AAP",
+            utfallkode = "JA",
+            aktivitetsfaseKode = "UA",
+        )
+
+        assertThat(service.harLøpendeVedtak(personId, dato)).isTrue
+
+        verify(exactly = 0) { vedtakRepository.hentSisteLøpendeVedtakDetalj(any()) }
+        verify(exactly = 0) { vedtakfaktaRepository.hentForVedtakIder(any()) }
+    }
+
+    @Test
+    fun `harLøpendeVedtak er false når ingen vedtak gjelder på datoen`() {
+        val dato = LocalDate.of(2025, 6, 1)
+        every { vedtakRepository.hentGjeldendeAapVedtakForPersonPåDato(personId, dato) } returns null
+
+        assertThat(service.harLøpendeVedtak(personId, dato)).isFalse
     }
 }

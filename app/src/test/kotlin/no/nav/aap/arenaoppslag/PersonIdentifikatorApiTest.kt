@@ -31,6 +31,7 @@ class PersonIdentifikatorApiTest {
                 maksdato(mockk(), personService)
                 samordning(mockk(), personService, mockk())
                 vedtakForPerson(mockk(), personService)
+                lopendeVedtak(mockk(), personService)
                 telleverk(mockk(), personService)
                 utbetalinger(mockk(), personService)
                 manuellFordelingsgrunnlag(mockk(), personService)
@@ -47,6 +48,7 @@ class PersonIdentifikatorApiTest {
             "/samordning/meldekort/startuke",
             "/person/vedtak",
             "/person/vedtak/detaljert",
+            "/person/vedtak/lopende",
             "/telleverk",
             "/utbetalinger/siste",
             "/manuell-fordelingsgrunnlag",

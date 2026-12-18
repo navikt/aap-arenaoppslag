@@ -2,11 +2,11 @@ package no.nav.aap.arenaoppslag.database
 
 import no.nav.aap.arenaoppslag.database.DbDato.fraDato
 import no.nav.aap.arenaoppslag.kontrakt.intern.Status
+import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtak
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakMedMaxdato
 import no.nav.aap.arenaoppslag.modeller.ArenaVedtakRad
 import no.nav.aap.arenaoppslag.modeller.Periode
-import no.nav.aap.arenaoppslag.modeller.ArenaPersonId
 import no.nav.aap.arenaoppslag.modeller.SakId
 import no.nav.aap.arenaoppslag.modeller.VedtakStatus
 import org.intellij.lang.annotations.Language
@@ -25,6 +25,32 @@ class VedtakRepository(private val dataSource: DataSource) {
                 preparedStatement.setInt(1, personId.id)
                 val resultSet = preparedStatement.executeQuery()
                 if (resultSet.next()) mapperForArenaVedtakDetalj(resultSet) else null
+            }
+        }
+    }
+
+    fun hentSisteKvotebrukendeAapVedtakInnen52Uker(
+        personId: ArenaPersonId,
+        tilDatoEtter: LocalDate,
+    ): ArenaVedtakMedMaxdato? {
+        return dataSource.connection.use { connection ->
+            connection.createParameterizedQuery(selectSisteKvotebrukendeAapVedtak).use { preparedStatement ->
+                preparedStatement.setInt(1, personId.id)
+                preparedStatement.setDate(2, Date.valueOf(tilDatoEtter))
+                val resultSet = preparedStatement.executeQuery()
+                if (resultSet.next()) mapperForArenaVedtakDetalj(resultSet) else null
+            }
+        }
+    }
+
+    fun hentVedtakUnderBehandlingEndretSisteHalvår(personId: ArenaPersonId, dato: LocalDate): List<ArenaVedtak> {
+        val datoMinus26Uker = dato.minusWeeks(26)
+        return dataSource.connection.use { connection ->
+            connection.createParameterizedQuery(selectVedtakUnderBehandlingEndretSisteHalvår).use { preparedStatement ->
+                preparedStatement.setInt(1, personId.id)
+                preparedStatement.setDate(2, Date.valueOf(datoMinus26Uker))
+                val resultSet = preparedStatement.executeQuery()
+                resultSet.map { row -> mapperForArenaVedtak(row) }.toList()
             }
         }
     }
@@ -89,7 +115,45 @@ class VedtakRepository(private val dataSource: DataSource) {
         }
     }
 
+    fun hentGjeldendeAapVedtakForPersonPåDato(personId: ArenaPersonId, dato: LocalDate): ArenaVedtak? {
+        return dataSource.connection.use { con ->
+            selectGjeldendeAapVedtakForPersonPåDato(personId, dato, con)
+        }
+    }
+
     companion object {
+
+        // AVSLU tas med fordi vi tror at forrige vedtak avsluttes når et nytt iverksettes, men gjelder til det nye starter
+        @Language("OracleSql")
+        internal val selectGjeldendeAapVedtakForPersonPåDato = """
+        SELECT vedtak_id, vedtakstatuskode, vedtaktypekode, sak_id, fra_dato, til_dato, rettighetkode, aktfasekode,
+               utfallkode, lopenrsak, aar
+          FROM vedtak
+         WHERE person_id = ?
+           AND rettighetkode = 'AAP'
+           AND utfallkode = 'JA'
+           AND vedtakstatuskode IN ('IVERK', 'AVSLU')
+           AND vedtaktypekode IN ('O', 'E', 'G')
+           AND fra_dato <= ?
+           AND (til_dato IS NULL OR til_dato >= ?)
+         ORDER BY til_dato DESC NULLS FIRST, vedtak_id DESC
+         FETCH FIRST 1 ROW ONLY
+        """.trimIndent()
+
+        private fun selectGjeldendeAapVedtakForPersonPåDato(
+            personId: ArenaPersonId,
+            dato: LocalDate,
+            connection: Connection,
+        ): ArenaVedtak? {
+            connection.createParameterizedQuery(selectGjeldendeAapVedtakForPersonPåDato).use { preparedStatement ->
+                val datoAsDate = Date.valueOf(dato)
+                preparedStatement.setInt(1, personId.id)
+                preparedStatement.setDate(2, datoAsDate)
+                preparedStatement.setDate(3, datoAsDate)
+                val resultSet = preparedStatement.executeQuery()
+                return if (resultSet.next()) mapperForArenaVedtak(resultSet) else null
+            }
+        }
 
         @Language("OracleSql")
         internal val selectSisteVedtakSomIkkeErStansetOgPåvirkerKvote = """
@@ -125,6 +189,59 @@ class VedtakRepository(private val dataSource: DataSource) {
             FROM nyeste_vedtak nv
                 JOIN v_vedtak_maxdato vmd ON vmd.vedtak_id = nv.vedtak_id
             FETCH FIRST 1 ROW ONLY
+        """.trimIndent()
+
+        @Language("OracleSql")
+        // Bare vedtak med aktivitetsfase UA og AU teller på kvote
+        private val selectSisteKvotebrukendeAapVedtak = """
+            WITH nyeste_vedtak AS (
+                SELECT v.sak_id, v.aar, v.vedtak_id, v.lopenrvedtak, v.lopenrsak, v.aktfasekode, v.vedtaktypekode,
+                       v.fra_dato, v.til_dato, v.vedtakstatuskode, v.rettighetkode, v.utfallkode,
+                       ROW_NUMBER() OVER (PARTITION BY v.person_id ORDER BY v.til_dato DESC NULLS FIRST, v.vedtak_id DESC) AS rn
+                FROM vedtak v
+                WHERE v.person_id = ?
+                    AND v.rettighetkode = 'AAP'
+                    AND v.utfallkode = 'JA'
+                    AND v.aktfasekode IN ('AU', 'UA')
+                    AND v.vedtakstatuskode IN ('IVERK', 'AVSLU')
+                    AND v.vedtaktypekode IN ('O', 'E', 'G')
+                    -- til-dato skal finnes for alle AU/UA-vedtak
+                    AND v.til_dato > ?
+                    AND v.til_dato >= v.fra_dato
+            )
+            SELECT nv.sak_id, nv.aar, nv.vedtak_id, nv.lopenrvedtak, nv.lopenrsak, nv.aktfasekode, nv.vedtaktypekode,
+                   nv.fra_dato, nv.til_dato, nv.vedtakstatuskode, nv.rettighetkode, nv.utfallkode,
+                   vmd.max_dato, vmd.max_unntak_dato
+            FROM nyeste_vedtak nv
+                JOIN v_vedtak_maxdato vmd ON vmd.vedtak_id = nv.vedtak_id
+            WHERE nv.rn = 1
+        """.trimIndent()
+
+
+        @Language("OracleSql")
+        internal val selectVedtakUnderBehandlingEndretSisteHalvår = """
+                SELECT v.sak_id,
+                    v.vedtak_id,
+                    v.vedtaktypekode,
+                    v.aktfasekode,
+                    v.fra_dato,
+                    v.til_dato,
+                    v.vedtakstatuskode,
+                    v.lopenrvedtak,
+                    v.lopenrsak,
+                    v.aar,
+                    v.rettighetkode,
+                    v.utfallkode
+                FROM vedtak v
+                WHERE v.person_id = ?
+                    AND (v.rettighetkode = 'AAP' OR v.rettighetkode = 'AA115')
+                    AND (v.utfallkode IS NULL OR v.utfallkode <> 'AVBRUTT') 
+                    AND v.vedtakstatuskode NOT IN ('IVERK','AVSLU', 'INNST')
+                    AND v.vedtaktypekode IN ('O', 'E', 'G')
+                    -- ignorer ugyldiggjorte vedtak:
+                    AND NOT ((v.fra_dato IS NOT NULL and v.til_dato IS NOT NULL) AND v.fra_dato > v.til_dato)
+                    -- ignorer vedtak som ikke er endret på mer enn et halvt år:
+                    AND v.mod_dato > ?
         """.trimIndent()
 
         @TestOnly
