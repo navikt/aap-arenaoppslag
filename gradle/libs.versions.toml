@@ -1,9 +1,9 @@
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 detekt = "2.0.0-alpha.6"
 shadow = "9.6.1"
 jackson = "2.23.0"
-netty = "4.2.20.Final"
+netty = "4.2.22.Final"
 konfig = "1.6.10.0"
 kelvin = "3.0.17"
 tilgang = "1.0.247"
