@@ -11,6 +11,11 @@ rootProject.name = "arenaoppslag"
 include("app", "kontrakt")
 
 dependencyResolutionManagement {
+    versionCatalogs {
+        create("kelvinLibs") {
+            from("no.nav.aap.kelvin:version-catalog:3.0.17")
+        }
+    }
     // Felles for alle gradle prosjekter i repoet
     @Suppress("UnstableApiUsage")
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
