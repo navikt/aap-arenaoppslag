@@ -10,19 +10,14 @@ import javax.sql.DataSource
 class UnntaksvurderingskandidatRepository(private val dataSource: DataSource) {
 
     /**
-     * Henter siste løpende AAP-vedtak per person i aktivitetsfase UA eller AU, der ordinær maksdato
-     * eller til-dato på vedtaket er innenfor perioden. Klassifiseringen av kandidatene skjer i tjenesten.
+     * Henter siste løpende AAP-vedtak per person i aktivitetsfase UA eller AU, der til-dato på vedtaket er
+     * innenfor perioden. Klassifiseringen av kandidatene skjer i tjenesten.
      */
     fun hentLøpendeVedtakMedFristIPerioden(fraOgMed: LocalDate, tilOgMed: LocalDate): List<ArenaVedtakMedMaxdato> {
-        val fra = Date.valueOf(fraOgMed)
-        val til = Date.valueOf(tilOgMed)
         return dataSource.connection.use { con ->
             con.createParameterizedQuery(selectLøpendeVedtakMedFristIPerioden).use { preparedStatement ->
-                preparedStatement.setDate(1, fra)
-                preparedStatement.setDate(2, fra)
-                preparedStatement.setDate(3, til)
-                preparedStatement.setDate(4, fra)
-                preparedStatement.setDate(5, til)
+                preparedStatement.setDate(1, Date.valueOf(fraOgMed))
+                preparedStatement.setDate(2, Date.valueOf(tilOgMed))
                 preparedStatement.executeQuery().map { mapperForArenaVedtakDetalj(it) }
             }
         }
@@ -55,10 +50,16 @@ class UnntaksvurderingskandidatRepository(private val dataSource: DataSource) {
                         AND NOT ((v.fra_dato IS NOT NULL and v.til_dato IS NOT NULL) AND v.fra_dato > v.til_dato)
                         -- Bare løpende vedtak er aktuelle. Siden nyeste vedtak velges etter synkende til_dato,
                         -- endrer ikke filteret hvilket vedtak som er nyeste, men det gir langt færre rader å sortere.
-                        -- Vedtak uten til_dato er en datafeil for O, E og G, men slippes gjennom slik at
-                        -- tjenesten kan logge dem.
+                        -- Vedtak uten til_dato må være med i rangeringen, ellers velges et eldre vedtak som nyeste.
                         AND (v.til_dato IS NULL OR v.til_dato >= ?)
                 ) WHERE rn = 1
+                    -- Øvre grense og fasefilter må ligge etter valget av nyeste vedtak, ellers kan et eldre
+                    -- vedtak velges for en person som har et nyere vedtak utenfor perioden eller i en annen fase.
+                    -- Filtrerer på til_dato før joinen, så maksdato bare hentes for kandidatene. Ordinære vedtak
+                    -- går ikke forbi ordinær maksdato, så til_dato i perioden fanger også kandidatene der
+                    -- maksdato er i perioden. Vedtak uten til_dato er en datafeil og faller bort her.
+                    AND til_dato <= ?
+                    AND aktfasekode IN ('UA', 'AU')
             )
             SELECT nv.sak_id, s.aar, s.lopenrsak, nv.vedtak_id, nv.lopenrvedtak, nv.vedtaktypekode, nv.aktfasekode,
                 nv.vedtakstatuskode, nv.fra_dato, nv.til_dato, nv.rettighetkode, nv.utfallkode,
@@ -66,10 +67,6 @@ class UnntaksvurderingskandidatRepository(private val dataSource: DataSource) {
             FROM nyeste_vedtak nv
                 JOIN v_vedtak_maxdato vmd ON vmd.vedtak_id = nv.vedtak_id
                 JOIN sak s ON s.sak_id = nv.sak_id
-            -- Fasefilteret må ligge etter valget av nyeste vedtak, ellers kan et eldre UA-vedtak velges
-            -- for en person som nå er i en annen fase.
-            WHERE nv.aktfasekode IN ('UA', 'AU')
-                AND (vmd.max_dato BETWEEN ? AND ? OR nv.til_dato BETWEEN ? AND ?)
         """.trimIndent()
     }
 }

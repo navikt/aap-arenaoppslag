@@ -11,20 +11,20 @@ class UnntaksvurderingskandidatRepositoryTest : H2TestBase("flyway/unntaksvurder
     private val repository = UnntaksvurderingskandidatRepository(h2)
 
     @Test
-    fun `henter nyeste løpende vedtak i UA eller AU med maksdato eller til-dato i perioden`() {
+    fun `henter nyeste løpende vedtak i UA eller AU med til-dato i perioden`() {
         val vedtak = repository.hentLøpendeVedtakMedFristIPerioden(idag, idag.plusWeeks(12))
 
         assertThat(vedtak.map { it.vedtakId }).containsExactlyInAnyOrder(
             3000101, 3000301, 3000401, 3000501, 3000601, 3000701, 3000801,
-            3011201, 3001301, 3001401, 3001501, 3001601, 3001701, 3001802,
+            3011201, 3001301, 3001401, 3001501, 3001601,
         )
     }
 
     @Test
-    fun `vedtak uten til-dato velges som nyeste foran gyldig vedtak`() {
+    fun `nyeste vedtak uten til-dato utelater personen i stedet for å velge et eldre gyldig vedtak`() {
         val vedtak = repository.hentLøpendeVedtakMedFristIPerioden(idag, idag.plusWeeks(12))
 
-        assertThat(vedtak.map { it.vedtakId }).contains(3001802).doesNotContain(3001801)
+        assertThat(vedtak.map { it.vedtakId }).doesNotContain(3001801, 3001802)
     }
 
     @Test
@@ -49,12 +49,17 @@ class UnntaksvurderingskandidatRepositoryTest : H2TestBase("flyway/unntaksvurder
     }
 
     @Test
-    fun `henter vedtak uten til-dato når ordinær maksdato er i perioden, så tjenesten kan logge dem`() {
+    fun `utelater vedtak uten til-dato`() {
         val vedtak = repository.hentLøpendeVedtakMedFristIPerioden(idag, idag.plusWeeks(12))
-            .single { it.vedtakId == 3001701 }
 
-        assertThat(vedtak.tilDato).isNull()
-        assertThat(vedtak.maxdatoOrdinaer).isEqualTo(idag.plusDays(30))
+        assertThat(vedtak.map { it.vedtakId }).doesNotContain(3001701)
+    }
+
+    @Test
+    fun `utelater vedtak med til-dato etter perioden selv om ordinær maksdato er i perioden`() {
+        val vedtak = repository.hentLøpendeVedtakMedFristIPerioden(idag, idag.plusWeeks(12))
+
+        assertThat(vedtak.map { it.vedtakId }).doesNotContain(3001901)
     }
 
     @Test

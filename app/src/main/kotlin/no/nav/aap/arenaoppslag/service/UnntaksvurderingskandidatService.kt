@@ -62,7 +62,7 @@ class UnntaksvurderingskandidatService(
     ): Unntaksvurderingskandidat? {
         val gyldigeVedtak = vedtakISaken.filterNot { it.erUgyldiggjort() }
         val erAktuell = løpende.aktivitetsfaseKode in ArenaVedtakMedDetaljer.AKTIVITETSFASER_11_12
-                && harTilDato(løpende)
+                && løpende.tilDato != null
                 && !erStansetILøpendePeriode(løpende, gyldigeVedtak)
                 // Neste periode er allerede vurdert, uansett utfall
                 && !harVurderingForNestePeriode(løpende, gyldigeVedtak)
@@ -75,16 +75,6 @@ class UnntaksvurderingskandidatService(
         }
 
         return kvotetype?.let { lagKandidat(løpende, it) }
-    }
-
-    private fun harTilDato(løpende: ArenaVedtakMedMaxdato): Boolean {
-        if (løpende.tilDato == null) {
-            logger.warn(
-                "Mulig datafeil i Arena: løpende vedtak uten til-dato. SakId={}, vedtakId={}",
-                løpende.sakId, løpende.vedtakId
-            )
-        }
-        return løpende.tilDato != null
     }
 
     private fun kanForlengesTilMaksdatoUnntakOgTilDatoIVinduet(

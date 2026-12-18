@@ -89,16 +89,11 @@ class UnntaksvurderingskandidatServiceTest {
     }
 
     @Test
-    fun `løpende vedtak uten til-dato er ikke med og logger advarsel`() {
+    fun `løpende vedtak uten til-dato er ikke med`() {
         for (fakta in listOf(emptyList(), listOf(unntakaap("J")))) {
-            logg.list.clear()
-
             val kandidat = service.klassifiser(løpende(tilDato = null), fakta, emptyList(), vindu)
 
             assertThat(kandidat).describedAs(fakta.toString()).isNull()
-            assertThat(logg.list.map { it.formattedMessage }).describedAs(fakta.toString()).anySatisfy {
-                assertThat(it).contains("løpende vedtak uten til-dato").contains("SakId=42").contains("vedtakId=1")
-            }
         }
     }
 
