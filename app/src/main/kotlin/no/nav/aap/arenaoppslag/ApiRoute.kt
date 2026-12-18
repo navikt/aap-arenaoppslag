@@ -108,6 +108,7 @@ fun Route.historikk(
                 sisteSakOgVedtak = null,
                 harVedtakUnderBehandling = false,
                 sisteKvotebrukendeVedtak = null,
+                telleverk = null
             )
         )
 
