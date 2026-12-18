@@ -100,10 +100,17 @@ class HistorikkService(
         val sisteKvotebrukendeVedtak = vedtakService.hentSisteKvotebrukendeAapVedtak(personId, dato)
 
         val harVedtakUnderBehandling = vedtakService.harVedtakUnderBehandling(personId, dato)
+        val telleverk = telleverkService.hentTelleverkForPerson(personId)?.let {
+            TelleverkForPerson(
+                ordineerAAPKvote = if (it.ordineerAAPKvote < 0) 0 else it.ordineerAAPKvote,
+                utvidetAAPKvote = if (it.utvidetAAPKvote != null && it.utvidetAAPKvote < 0) 0 else it.utvidetAAPKvote
+            )
+        }
         return SakOgVedtakInfoResponse(
             sisteSakOgVedtak = sisteSakDetaljer,
             harVedtakUnderBehandling = harVedtakUnderBehandling,
-            sisteKvotebrukendeVedtak = sisteKvotebrukendeVedtak?.toKontrakt()
+            sisteKvotebrukendeVedtak = sisteKvotebrukendeVedtak?.toKontrakt(),
+            telleverk = telleverk
         )
     }
 
@@ -213,8 +220,10 @@ class HistorikkService(
             val korrigertUnntaksdato = if (unntakVilkårsvurderingUtfall == false) null else unntaksdato
 
             if (unntakVilkårsvurderingUtfall == true && korrigertUnntaksdato == null) {
-                logger.warn("Mulig datafeil i Arena: fant vedtak med innvilget unntaksvilkår, " +
-                        "men ingen dato for når det gjelder fra. SakId=$sakId, vedtakId=$vedtakId")
+                logger.warn(
+                    "Mulig datafeil i Arena: fant vedtak med innvilget unntaksvilkår, " +
+                            "men ingen dato for når det gjelder fra. SakId=$sakId, vedtakId=$vedtakId"
+                )
             }
 
             if (unntakVilkårsvurderingUtfall != null) {
