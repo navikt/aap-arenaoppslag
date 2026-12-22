@@ -131,7 +131,9 @@ data class ArenaVedtakMedMaxdato(
             SamordningSisteVedtak(
                 vedtakId = vedtakId,
                 saknummer = saksnummer().toString(),
-                maksdato = maxdatoUnntak ?: maxdatoOrdinaer,
+                // Når vedtaket ikke varer frem til maksdato, gir maksdatoen et misvisende bilde av hvor lenge ytelsen løper.
+                // Krever eksakt likhet, i motsetning til postmottak, som godtar +/- 5 dagers avvik.
+                maksdato = (maxdatoUnntak ?: maxdatoOrdinaer)?.takeIf { it == tilDato },
                 status = SamordningVedtakStatus.fromArenaKode(toKontrakt()),
                 harForlengelseEtter11_12 = unntaksvilkaarInnvilget == true,
                 vedtakTil = tilDato,

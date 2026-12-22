@@ -66,4 +66,17 @@ class SamordningApiTest : H2TestBase("flyway/saklistetest") {
         }
     }
 
+    @Test
+    fun `Henter ikke ut maksdato når vedtaket slutter lenge før maksdato`() {
+        withTestServer(h2) { gateway ->
+            val respons = gateway.hentMaksdatoSamordningByPerson(
+                MaksdatoSamordningRequest("00000000104")
+            )
+
+            assertThat(respons.sisteAktuelleVedtak?.vedtakId).isEqualTo(1141)
+            assertThat(respons.sisteAktuelleVedtak?.vedtakTil).isEqualTo(LocalDate.of(2023, 6, 30))
+            assertThat(respons.sisteAktuelleVedtak?.maksdato).isNull()
+        }
+    }
+
 }
