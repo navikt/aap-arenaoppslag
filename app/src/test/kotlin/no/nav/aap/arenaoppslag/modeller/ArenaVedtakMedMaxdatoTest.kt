@@ -8,7 +8,7 @@ import java.time.LocalDate
 
 class ArenaVedtakMedMaxdatoTest {
     private val tilDato = LocalDate.of(2025, 12, 31)
-    private val ordinærMaksdato = LocalDate.of(2026, 3, 1)
+    private val ordinærMaksdato = tilDato
     private val unntaksMaksdato = LocalDate.of(2027, 3, 1)
 
     private val vedtak = ArenaVedtakMedMaxdato(
@@ -44,8 +44,11 @@ class ArenaVedtakMedMaxdatoTest {
 
     @Test
     fun `tilSamordningResponse foretrekker unntaksmaksdato og setter forlengelse ved innvilget 11-12`() {
-        val sisteVedtak = vedtak.copy(maxdatoUnntak = unntaksMaksdato, unntaksvilkaarInnvilget = true)
-            .tilSamordningResponse().sisteAktuelleVedtak
+        val sisteVedtak = vedtak.copy(
+            tilDato = unntaksMaksdato,
+            maxdatoUnntak = unntaksMaksdato,
+            unntaksvilkaarInnvilget = true,
+        ).tilSamordningResponse().sisteAktuelleVedtak
 
         assertThat(sisteVedtak?.maksdato).isEqualTo(unntaksMaksdato)
         assertThat(sisteVedtak?.harForlengelseEtter11_12).isTrue()
@@ -64,5 +67,30 @@ class ArenaVedtakMedMaxdatoTest {
 
         assertThat(sisteVedtak?.status).isEqualTo(SamordningVedtakStatus.AVSLUTTET)
         assertThat(sisteVedtak?.maksdato).isEqualTo(ordinærMaksdato)
+    }
+
+    @Test
+    fun `tilSamordningResponse gir ikke maksdato når tilDato avviker fra maksdato`() {
+        val avvikendeDatoer = listOf(
+            ordinærMaksdato.minusYears(2),
+            ordinærMaksdato.minusDays(1),
+            ordinærMaksdato.plusDays(1),
+            null,
+        )
+
+        for (avvikendeDato in avvikendeDatoer) {
+            val sisteVedtak = vedtak.copy(tilDato = avvikendeDato).tilSamordningResponse().sisteAktuelleVedtak
+
+            assertThat(sisteVedtak?.maksdato).describedAs("tilDato=$avvikendeDato").isNull()
+            assertThat(sisteVedtak?.vedtakTil).isEqualTo(avvikendeDato)
+        }
+    }
+
+    @Test
+    fun `tilSamordningResponse gir ikke maksdato når vedtaket slutter på ordinær maksdato før unntaksmaksdato`() {
+        val sisteVedtak = vedtak.copy(maxdatoUnntak = unntaksMaksdato).tilSamordningResponse().sisteAktuelleVedtak
+
+        assertThat(sisteVedtak?.maksdato).isNull()
+        assertThat(sisteVedtak?.vedtakTil).isEqualTo(ordinærMaksdato)
     }
 }
