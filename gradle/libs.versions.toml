@@ -1,14 +1,14 @@
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 detekt = "2.0.0-alpha.6"
 shadow = "9.6.1"
-jackson = "2.23.0"
-netty = "4.2.20.Final"
+jackson = "2.23.1"
+netty = "4.2.22.Final"
 konfig = "1.6.10.0"
 kelvin = "3.0.17"
 tilgang = "1.0.247"
 oracle-jdbc = "23.26.4.0.0"
-h2 = "2.5.252" # 2.3.232 er nyeste versjon offisielt støttet av flyway 12.9.0
+h2 = "2.6.260" # 2.3.232 er nyeste versjon offisielt støttet av flyway 12.9.0
 foojay-resolver = "1.0.0"
 
 [libraries]
